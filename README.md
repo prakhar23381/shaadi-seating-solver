@@ -31,8 +31,20 @@ npx cdk bootstrap            # once per account/region
 npx cdk deploy               # optional: -c budgetEmail=<your email> for budget alerts
 ```
 
-The web app is built by AWS Amplify Hosting from `amplify.yml`; set `VITE_API_URL` to the stack's `ApiUrl` output in
-the Amplify environment variables.
+### Frontend (AWS Amplify)
+
+The web app is hosted on the newer AWS Amplify (`aws amplifygen3`), app `shaadi-seating-solver` in ap-south-1,
+connected to this repo's `main` branch. It is configured in the Amplify console, not by a file in the repo:
+
+| Setting (Build settings → Source configuration) | Value |
+|---|---|
+| Root directory | `web` |
+| Install command | `npm ci` |
+| Build command | `npm run build` |
+| Output directory | `dist` |
+| Environment variable `VITE_API_URL` | the stack's `ApiUrl` output |
+
+Check the live settings with `aws amplifygen3 app get --app shaadi-seating-solver --region ap-south-1`.
 
 ## AI tools used
 

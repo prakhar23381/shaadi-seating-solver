@@ -1,7 +1,7 @@
 # Shaadi Seating Solver — Build Plan (Winter Hacks, solo)
 
 Deadline: **Sun 20 Dec 2026, midnight IST**. Internal deadline: **submit by 11 PM Sun**.
-Stack: Python 3.12 + OR-Tools CP-SAT · AWS CDK · React (Vite, TS) · Lambda, Step Functions, API Gateway (HTTP + WebSocket), DynamoDB, EventBridge (bus + Pipes), SQS, S3, Cognito, Amplify Hosting, CloudWatch/X-Ray, AWS Budgets. No LLM in the decision path (optional Bedrock assist only).
+Stack: Python 3.12 + OR-Tools CP-SAT · AWS CDK · React (Vite, TS) · Lambda, Step Functions, API Gateway (HTTP + WebSocket), DynamoDB, EventBridge (bus + Pipes), SQS, S3, Cognito, Amplify (amplifygen3), CloudWatch/X-Ray, AWS Budgets. No LLM in the decision path (optional Bedrock assist only).
 
 ---
 
@@ -154,7 +154,7 @@ Every plan stores a **run manifest**: `{instance_hash, solver params, seeds, bud
 ## 4. AWS architecture
 
 ```
-React (Amplify Hosting) ─┬─ Cognito (planner accounts) ─┐
+React (Amplify)         ─┬─ Cognito (planner accounts) ─┐
                          └─ "Try the demo" sandbox token ┴─> API Gateway HTTP (throttled) ──> API Lambdas (CRUD, import, parse, export)
         ▲                                                                                         │
         │ WebSocket: decision events, AWS step events, plan ready                                 ▼
@@ -172,7 +172,7 @@ Bedrock (optional, off by default): suggestion for a span the parser couldn't re
 CloudWatch dashboard + X-Ray: solve time, objective vector, optimality gap, guests moved, % tier-1 warm · AWS Budgets alarm
 ```
 
-- **Infrastructure as code:** everything in AWS CDK, one `cdk deploy`. Amplify Hosting is connected to the GitHub repo once in the console (fastest path); if that blocks, the fallback is S3 + CloudFront from CDK.
+- **Infrastructure as code:** everything in AWS CDK, one `cdk deploy`. The frontend is on the newer Amplify (`aws amplifygen3`), connected to the GitHub repo and configured by console build settings (root `web`, `npm ci`, `npm run build`, output `dist`, `VITE_API_URL`), not by a file in the repo.
 - **Region:** ap-south-1 (Mumbai).
 - **State between steps by S3 key, not by value:** Step Functions limits each step's data to 256 KB; a 400-guest instance with relations is near that. Steps pass `{instance_key, manifest_key}`.
 - **Concurrency:** every write to a plan uses optimistic locking (DynamoDB conditional write on `version`). Events are idempotent (event id dedupe), so repeated or out-of-order events don't corrupt state.
@@ -319,7 +319,7 @@ Times are budgets, not estimates: if a phase runs 50% over, cut scope inside it.
 **Goal:** an empty project that already deploys to AWS.
 - Fresh git repo (history starts now), monorepo layout: `solver/`, `infra/` (CDK), `web/`, `tests/`.
 - CDK stack deploys a hello Lambda, a DynamoDB table, an S3 bucket and an AWS Budgets alarm.
-- Amplify Hosting connected to the repo (console, once), serving a placeholder page.
+- Amplify (amplifygen3) connected to the repo (console, once), serving a placeholder page.
 
 **Exit criteria:** `cdk deploy` succeeds from a clean checkout; the placeholder page loads on its Amplify URL; the budget alarm exists.
 
