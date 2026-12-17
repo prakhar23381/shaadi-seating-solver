@@ -1,0 +1,578 @@
+[
+ {
+  "instance": "100-tight-scarce",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   20
+  ],
+  "social": 110,
+  "lonely": 33,
+  "comfort_penalty": 7,
+  "underfilled": 1
+ },
+ {
+  "instance": "100-tight-scarce",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 26.9,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   28
+  ],
+  "social": 498,
+  "lonely": 2,
+  "comfort_penalty": 10,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-tight-scarce",
+  "solver": "portfolio 1,2,3 (seed 3)",
+  "status": "feasible",
+  "seconds": 63.2,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   28
+  ],
+  "social": 501,
+  "lonely": 2,
+  "comfort_penalty": 10,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-tight-plentiful",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   30
+  ],
+  "social": 114,
+  "lonely": 31,
+  "comfort_penalty": 7,
+  "underfilled": 1
+ },
+ {
+  "instance": "100-tight-plentiful",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 27.8,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   38
+  ],
+  "social": 505,
+  "lonely": 3,
+  "comfort_penalty": 10,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-tight-plentiful",
+  "solver": "portfolio 1,2,3 (seed 3)",
+  "status": "feasible",
+  "seconds": 51.8,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   38
+  ],
+  "social": 506,
+  "lonely": 2,
+  "comfort_penalty": 10,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-loose-scarce",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   3
+  ],
+  "social": 110,
+  "lonely": 32,
+  "comfort_penalty": 7,
+  "underfilled": 2
+ },
+ {
+  "instance": "100-loose-scarce",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 20.9,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   26
+  ],
+  "social": 509,
+  "lonely": 5,
+  "comfort_penalty": 12,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-loose-scarce",
+  "solver": "portfolio 1,2,3 (seed 1)",
+  "status": "feasible",
+  "seconds": 39.7,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   26
+  ],
+  "social": 509,
+  "lonely": 5,
+  "comfort_penalty": 12,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-loose-plentiful",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   24
+  ],
+  "social": 114,
+  "lonely": 30,
+  "comfort_penalty": 7,
+  "underfilled": 1
+ },
+ {
+  "instance": "100-loose-plentiful",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 20.8,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   56
+  ],
+  "social": 514,
+  "lonely": 3,
+  "comfort_penalty": 10,
+  "underfilled": 0
+ },
+ {
+  "instance": "100-loose-plentiful",
+  "solver": "portfolio 1,2,3 (seed 3)",
+  "status": "feasible",
+  "seconds": 53.6,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   56
+  ],
+  "social": 515,
+  "lonely": 3,
+  "comfort_penalty": 12,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-tight-scarce",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   12,
+   15
+  ],
+  "social": 421,
+  "lonely": 134,
+  "comfort_penalty": 30,
+  "underfilled": 1
+ },
+ {
+  "instance": "400-tight-scarce",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 20.6,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   14,
+   13
+  ],
+  "social": 1424,
+  "lonely": 24,
+  "comfort_penalty": 13,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-tight-scarce",
+  "solver": "portfolio 1,2,3 (seed 2)",
+  "status": "feasible",
+  "seconds": 40.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   14,
+   13
+  ],
+  "social": 1427,
+  "lonely": 24,
+  "comfort_penalty": 13,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-tight-plentiful",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   19,
+   110
+  ],
+  "social": 430,
+  "lonely": 134,
+  "comfort_penalty": 54,
+  "underfilled": 1
+ },
+ {
+  "instance": "400-tight-plentiful",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 24.4,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   19,
+   132
+  ],
+  "social": 1644,
+  "lonely": 15,
+  "comfort_penalty": 22,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-tight-plentiful",
+  "solver": "portfolio 1,2,3 (seed 1)",
+  "status": "feasible",
+  "seconds": 43.9,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   19,
+   132
+  ],
+  "social": 1644,
+  "lonely": 15,
+  "comfort_penalty": 22,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-loose-scarce",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   18,
+   17
+  ],
+  "social": 429,
+  "lonely": 132,
+  "comfort_penalty": 87,
+  "underfilled": 1
+ },
+ {
+  "instance": "400-loose-scarce",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 18.4,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   18,
+   17
+  ],
+  "social": 1383,
+  "lonely": 24,
+  "comfort_penalty": 22,
+  "underfilled": 1
+ },
+ {
+  "instance": "400-loose-scarce",
+  "solver": "portfolio 1,2,3 (seed 2)",
+  "status": "feasible",
+  "seconds": 36.7,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   18,
+   17
+  ],
+  "social": 1390,
+  "lonely": 26,
+  "comfort_penalty": 25,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-loose-plentiful",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   19,
+   26
+  ],
+  "social": 420,
+  "lonely": 135,
+  "comfort_penalty": 75,
+  "underfilled": 1
+ },
+ {
+  "instance": "400-loose-plentiful",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 22.5,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   19,
+   120
+  ],
+  "social": 1623,
+  "lonely": 18,
+  "comfort_penalty": 46,
+  "underfilled": 0
+ },
+ {
+  "instance": "400-loose-plentiful",
+  "solver": "portfolio 1,2,3 (seed 2)",
+  "status": "feasible",
+  "seconds": 41.2,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   30,
+   19,
+   120
+  ],
+  "social": 1635,
+  "lonely": 17,
+  "comfort_penalty": 35,
+  "underfilled": 1
+ },
+ {
+  "instance": "1000-tight-scarce",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   33
+  ],
+  "social": 975,
+  "lonely": 365,
+  "comfort_penalty": 426,
+  "underfilled": 2
+ },
+ {
+  "instance": "1000-tight-scarce",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 38.5,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   41
+  ],
+  "social": 3456,
+  "lonely": 102,
+  "comfort_penalty": 290,
+  "underfilled": 0
+ },
+ {
+  "instance": "1000-tight-scarce",
+  "solver": "portfolio 1,2,3 (seed 1)",
+  "status": "feasible",
+  "seconds": 75.2,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   41
+  ],
+  "social": 3456,
+  "lonely": 102,
+  "comfort_penalty": 290,
+  "underfilled": 0
+ },
+ {
+  "instance": "1000-tight-plentiful",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   272
+  ],
+  "social": 969,
+  "lonely": 369,
+  "comfort_penalty": 417,
+  "underfilled": 1
+ },
+ {
+  "instance": "1000-tight-plentiful",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 41.1,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   326
+  ],
+  "social": 4046,
+  "lonely": 71,
+  "comfort_penalty": 300,
+  "underfilled": 1
+ },
+ {
+  "instance": "1000-tight-plentiful",
+  "solver": "portfolio 1,2,3 (seed 2)",
+  "status": "feasible",
+  "seconds": 75.1,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   327
+  ],
+  "social": 4009,
+  "lonely": 68,
+  "comfort_penalty": 306,
+  "underfilled": 0
+ },
+ {
+  "instance": "1000-loose-scarce",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   33
+  ],
+  "social": 964,
+  "lonely": 371,
+  "comfort_penalty": 449,
+  "underfilled": 0
+ },
+ {
+  "instance": "1000-loose-scarce",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 37.7,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   35
+  ],
+  "social": 3202,
+  "lonely": 106,
+  "comfort_penalty": 296,
+  "underfilled": 0
+ },
+ {
+  "instance": "1000-loose-scarce",
+  "solver": "portfolio 1,2,3 (seed 2)",
+  "status": "feasible",
+  "seconds": 72.9,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   35
+  ],
+  "social": 3262,
+  "lonely": 116,
+  "comfort_penalty": 298,
+  "underfilled": 2
+ },
+ {
+  "instance": "1000-loose-plentiful",
+  "solver": "greedy",
+  "status": "feasible",
+  "seconds": 0.0,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   102
+  ],
+  "social": 968,
+  "lonely": 371,
+  "comfort_penalty": 459,
+  "underfilled": 1
+ },
+ {
+  "instance": "1000-loose-plentiful",
+  "solver": "cpsat seed 1",
+  "status": "feasible",
+  "seconds": 39.4,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   307
+  ],
+  "social": 3906,
+  "lonely": 80,
+  "comfort_penalty": 322,
+  "underfilled": 1
+ },
+ {
+  "instance": "1000-loose-plentiful",
+  "solver": "portfolio 1,2,3 (seed 3)",
+  "status": "feasible",
+  "seconds": 76.7,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   324
+  ],
+  "social": 3808,
+  "lonely": 73,
+  "comfort_penalty": 311,
+  "underfilled": 2
+ }
+]

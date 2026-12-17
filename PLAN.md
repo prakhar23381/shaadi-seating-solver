@@ -103,7 +103,7 @@ Variables: `x[c,z] ∈ {0,1}` for core c in zone z (≈ 250 cores × 40 zones �
 *Initial solve:*
 1. **Warmth fairness (leximin over need tiers):** maximise warm tier-1 people, then tier-2, then tier-3. Ties broken by `hash(seed, guest_id)`, so nobody is favoured by list order.
 2. **Social:** Σ rewards − Σ penalties (includes households).
-3. **No one alone among strangers:** `lonely_c ≥ 1 − Σ y_e` over c's positive edges; penalise.
+3. **No one alone among strangers:** counted per *person*, not per core. A guest is lonely when nobody in their zone is tied to them (must_together, a positive prefer, or the same household). Infants are excluded. Penalise the count.
 4. **Comfort:** VIPs near the stage, elders away from DJ noise and near washrooms, Jain/veg guests near the matching counter, shared language.
 5. **Tidiness:** penalise each *occupied* zone that is below a minimum fill. Unused zones cost 0. Symmetry breaking across identical zones.
 
@@ -122,6 +122,13 @@ Variables: `x[c,z] ∈ {0,1}` for core c in zone z (≈ 250 cores × 40 zones �
 4. Report it in plain English with fixes: "Bua (keep apart from Mausi), Mausi, and the 2 accessible zones can't all hold. Add 1 accessible zone, or drop one of these rules."
 
 **Explanations ("Why is Nani at Z7?"):** per-guest breakdown of objective terms, citing rule provenance. A counterfactual ("why not Z3?") forces the alternative and re-solves with a small deterministic budget: "Putting Nani at Z3 would push Dadaji (91) out of a warm seat."
+
+**Deterministic Large Neighbourhood Search (as built in Phase 2).** After each global stage hits its deterministic budget, a custom LNS keeps improving it. CP-SAT's own multi-worker LNS stalled on some 400-guest weddings and is not deterministic across machines.
+- Each step frees k zones (default 4) and builds a *sub-model* over only the cores in those zones. Every other core stays fixed, so a step costs milliseconds, not seconds.
+- Neighbourhoods are seeded: even steps pick friendship-linked zones, odd steps pick random ones. After 8 failures in a row k grows to 2×; after 60 the stage stops.
+- A step is accepted only if the sub-model keeps every earlier stage's value and raises the current one by ≥ 1. Its exact value comes from re-optimising social and rest terms with x fixed.
+- Budgets are step counts, never seconds, so the same input and seed give the same plan on any machine. Wall-clock time is only a safety stop.
+- When a global stage finds no solution after the lock (1,000 guests), LNS continues from the previous stage's plan.
 
 **Seed portfolio, so there is always an answer and parallelism stays deterministic:**
 - A Step Functions **Map** state runs N (default 6) CP-SAT solvers in parallel Lambdas, each single-worker, with fixed seeds 1…N and the same deterministic budget.

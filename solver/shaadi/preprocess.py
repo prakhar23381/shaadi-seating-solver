@@ -194,6 +194,20 @@ def prepare(inst: Instance, log: EventLog | None = None) -> Prepared:
                     issue("error", "PIN_COLD_CRITICAL", f"{_names(guests, c.members)} pinned to {z.id}, which is cold, "
                           f"but includes someone who must be warm.", c.members, [z.id])
 
+    # Every block needs at least one zone that satisfies all of its requirements at once.
+    for c in cores:
+        if c.pinned_zone or c.half_seats > max_cap:
+            continue                                   # already reported above
+        legal = [z for z in active.values() if 2 * z.capacity >= c.half_seats
+                 and (not c.wheelchair or z.accessible) and (not c.critical or z.id in warm_ids)]
+        if not legal and (c.wheelchair and c.critical):
+            issue("error", "NO_WARM_ACCESSIBLE_ZONE", f"{_names(guests, c.members)} need a zone that is warm and "
+                  f"wheelchair accessible with room for {c.half_seats / 2:g}; there is none. Put a heater by an "
+                  f"accessible zone.", c.members)
+        elif not legal and c.critical and warm_ids:
+            issue("error", "NO_WARM_ZONE_BIG_ENOUGH", f"{_names(guests, c.members)} must be warm and need room for "
+                  f"{c.half_seats / 2:g}; no warm zone is that big.", c.members)
+
     need = sum(c.half_seats for c in cores)
     have = sum(2 * z.capacity for z in active.values())
     if need > have:

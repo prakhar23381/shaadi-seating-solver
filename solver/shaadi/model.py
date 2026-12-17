@@ -185,5 +185,7 @@ class Instance(_Strict):
     settings: Settings = Field(default_factory=Settings)
 
 
-class Plan(_Strict):
+class Plan(BaseModel):
+    """Extra keys (objective, manifest, ...) are allowed so a saved solve result can be read back as a plan."""
+
     assignment: dict[str, str] = Field(default_factory=dict, description="guest id -> zone id, seated guests only.")

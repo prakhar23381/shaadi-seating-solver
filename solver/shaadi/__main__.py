@@ -15,6 +15,7 @@ from .canonical import instance_hash
 from .events import EventLog, JsonlSink
 from .generator import GenConfig, generate
 from .model import Instance, Plan
+from .portfolio import run_portfolio
 from .preprocess import prepare
 from .verify import verify
 
@@ -31,6 +32,12 @@ def main(argv: list[str] | None = None) -> int:
     p = sub.add_parser("prep", help="preprocess an instance and print its issues")
     p.add_argument("instance")
     p.add_argument("--events", help="write decision events to this JSONL file")
+    so = sub.add_parser("solve", help="solve an instance (seed portfolio + greedy) and write the plan")
+    so.add_argument("instance")
+    so.add_argument("-o", "--out", required=True, help="plan JSON (assignment + objective + manifest)")
+    so.add_argument("--events", help="write the decision log to this JSONL file")
+    so.add_argument("--seeds", default="1", help="comma-separated seeds, e.g. 1,2,3")
+    so.add_argument("--processes", type=int, default=0, help="run seeds in parallel processes")
     v = sub.add_parser("verify", help="check a plan against an instance")
     v.add_argument("instance")
     v.add_argument("plan")
@@ -56,7 +63,22 @@ def main(argv: list[str] | None = None) -> int:
               f"{'OK' if prep.ok else 'NOT SOLVABLE AS GIVEN'}")
         return 0 if prep.ok else 2
 
-    plan = Plan.model_validate_json(Path(a.plan).read_text(encoding="utf-8"))
+    if a.cmd == "solve":
+        sink = JsonlSink(a.events) if a.events else None
+        log = EventLog(run_id=f"solve-{instance_hash(inst)[:12]}", sinks=[sink] if sink else [])
+        seeds = [int(x) for x in a.seeds.split(",") if x.strip()]
+        res = run_portfolio(inst, seeds=seeds, log=log, processes=a.processes)
+        best = res.best
+        Path(a.out).write_text(json.dumps({"assignment": best.assignment, "objective": best.objective,
+                                           "status": best.status, "winner": res.winner,
+                                           "manifest": best.manifest.model_dump() if best.manifest else None,
+                                           "candidates": [c.model_dump() for c in res.candidates]},
+                                          indent=1, ensure_ascii=False), encoding="utf-8")
+        print(f"{best.status}, winner {res.winner or '-'}, objective {list(best.objective.values())}")
+        print(f"plan {a.out}" + (f", {len(log.events)} events in {a.events}" if a.events else ""))
+        return 0 if best.status in ("optimal", "feasible") else 2
+
+    plan = Plan.model_validate(json.loads(Path(a.plan).read_text(encoding="utf-8")))
     rep = verify(inst, plan)
     print(json.dumps({"ok": rep.ok, "objective": rep.objective, "violations": [x.model_dump() for x in rep.violations],
                       "improvements": len(rep.improvements)}, indent=1, ensure_ascii=False))

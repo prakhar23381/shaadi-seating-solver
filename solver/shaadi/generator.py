@@ -335,6 +335,13 @@ def _ensure_accessible(inst: Instance) -> Instance:
         if not zones[n].accessible:
             zones[n] = zones[n].model_copy(update={"accessible": True})
             acc += 2 * zones[n].capacity
+    # Guests who must be warm and use a wheelchair need a zone that is both: make the biggest warm zones accessible.
+    if any(g.has("wheelchair") and is_critical(g, s) for g in seated.values()):
+        warmth = zone_warmth(inst.venue)
+        warm = sorted((n for n in range(len(zones)) if warmth[zones[n].id] >= s.warm_threshold),
+                      key=lambda n: (-zones[n].capacity, zones[n].id))
+        for n in warm[:2]:
+            zones[n] = zones[n].model_copy(update={"accessible": True})
     return inst.model_copy(update={"venue": inst.venue.model_copy(update={"zones": zones})})
 
 

@@ -95,3 +95,9 @@ def test_declined_guests_are_not_seated_and_their_rules_vanish(small):
 def test_duplicate_guest_ids(small):
     p = prepare(small.model_copy(update={"guests": small.guests + [small.guests[0]]}))
     assert "DUPLICATE_ID" in codes(p)
+
+
+def test_must_be_warm_and_wheelchair_needs_a_zone_that_is_both():
+    inst = make_instance(guests=[{"id": "n", "name": "Nani", "age": 85, "flags": ["wheelchair"]}],
+                         zones=[{"id": "W", "capacity": 4, "indoor": True}, {"id": "A", "capacity": 4, "accessible": True}])
+    assert "NO_WARM_ACCESSIBLE_ZONE" in codes(prepare(inst))

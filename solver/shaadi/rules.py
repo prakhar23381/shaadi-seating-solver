@@ -47,3 +47,29 @@ def isqrt_dist(z: Zone, lm: Landmark) -> int:
 def nearest(z: Zone, landmarks: list[Landmark], kind: str) -> int | None:
     ds = [isqrt_dist(z, lm) for lm in landmarks if lm.kind == kind]
     return min(ds) if ds else None
+
+
+def comfort_penalty(g: Guest, z: Zone, landmarks: list[Landmark], s: Settings) -> int:
+    """Comfort cost of seating one guest in one zone (lower is better)."""
+    pen = 0
+    if g.has("vip"):
+        d = nearest(z, landmarks, "stage")
+        if d is not None:
+            pen += d // s.stage_unit
+    if is_elder(g, s):
+        if any(isqrt_dist(z, lm) < s.dj_noise_radius for lm in landmarks if lm.kind == "dj"):
+            pen += 3
+        w = nearest(z, landmarks, "washroom")
+        if w is not None and w > s.washroom_far:
+            pen += 1
+    if g.diet in ("veg", "jain"):
+        kinds = ["counter_jain"] if g.diet == "jain" else ["counter_veg", "counter_jain"]
+        ds = [d for k in kinds if (d := nearest(z, landmarks, k)) is not None]
+        if ds and min(ds) > s.counter_far:
+            pen += 1
+    return pen
+
+
+def min_fill_half_seats(z: Zone, s: Settings) -> int:
+    """An occupied zone using fewer half-seats than this counts against tidiness."""
+    return -(-s.min_fill_pct * 2 * z.capacity // 100)

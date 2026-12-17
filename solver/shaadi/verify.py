@@ -15,7 +15,8 @@ from itertools import combinations
 from pydantic import BaseModel, Field
 
 from .model import Guest, Instance, Plan
-from .rules import half_seats, is_critical, is_elder, nearest, tier, isqrt_dist
+from .canonical import canonicalize
+from .rules import comfort_penalty, half_seats, is_critical, min_fill_half_seats, tier
 from .warmth import zone_warmth
 
 OBJECTIVE_TERMS = ("warm_tier1", "warm_tier2", "warm_tier3", "social", "neg_lonely", "neg_comfort", "neg_tidiness")
@@ -102,32 +103,13 @@ def objective(inst: Instance, plan: Plan) -> dict[str, int]:
 
     # Comfort penalties.
     lms = inst.venue.landmarks
-    comfort = 0
-    for gid, zid in at.items():
-        g, z = guests[gid], zones[zid]
-        if g.has("vip"):
-            d = nearest(z, lms, "stage")
-            if d is not None:
-                comfort += d // s.stage_unit
-        if is_elder(g, s):
-            dj = [isqrt_dist(z, lm) for lm in lms if lm.kind == "dj"]
-            if any(d < s.dj_noise_radius for d in dj):
-                comfort += 3
-            w = nearest(z, lms, "washroom")
-            if w is not None and w > s.washroom_far:
-                comfort += 1
-        if g.diet in ("veg", "jain"):
-            kinds = ["counter_jain"] if g.diet == "jain" else ["counter_veg", "counter_jain"]
-            ds = [d for k in kinds if (d := nearest(z, lms, k)) is not None]
-            if ds and min(ds) > s.counter_far:
-                comfort += 1
+    comfort = sum(comfort_penalty(guests[gid], zones[zid], lms, s) for gid, zid in at.items())
 
     # Tidiness: occupied zones below the minimum fill.
     used: Counter[str] = Counter()
     for gid, zid in at.items():
         used[zid] += half_seats(guests[gid], s)
-    tidy = sum(1 for zid in occupants
-               if used[zid] * 100 < s.min_fill_pct * 2 * zones[zid].capacity)
+    tidy = sum(1 for zid in occupants if used[zid] < min_fill_half_seats(zones[zid], s))
 
     return dict(zip(OBJECTIVE_TERMS, (warm[0], warm[1], warm[2], social, -lonely, -comfort, -tidy)))
 
@@ -291,6 +273,7 @@ def improvements(inst: Instance, plan: Plan, limit: int = 20) -> list[Improvemen
 
 
 def verify(inst: Instance, plan: Plan, check_local: bool = True) -> VerifyReport:
+    inst = canonicalize(inst)
     vs = violations(inst, plan)
     rep = VerifyReport(violations=vs, objective=objective(inst, plan))
     if check_local and not vs:
