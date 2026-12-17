@@ -1,0 +1,19 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.hypothesis/
+*.egg-info/
+# Node
+node_modules/
+dist/
+# CDK
+infra/cdk.out/
+infra/cdk.context.json
+# Local run output
+runs/
+.env
+.env.*
+!.env.example
+.DS_Store

@@ -1,0 +1,8 @@
+{
+  "app": "npx tsx bin/app.ts",
+  "watch": { "include": ["bin/**", "lib/**", "lambda/**"] },
+  "context": {
+    "region": "ap-south-1",
+    "budgetUsd": 20
+  }
+}

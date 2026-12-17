@@ -1,0 +1,436 @@
+# Shaadi Seating Solver — Build Plan (Winter Hacks, solo)
+
+Deadline: **Sun 20 Dec 2026, midnight IST**. Internal deadline: **submit by 11 PM Sun**.
+Stack: Python 3.12 + OR-Tools CP-SAT · AWS CDK · React (Vite, TS) · Lambda, Step Functions, API Gateway (HTTP + WebSocket), DynamoDB, EventBridge (bus + Pipes), SQS, S3, Cognito, Amplify Hosting, CloudWatch/X-Ray, AWS Budgets. No LLM in the decision path (optional Bedrock assist only).
+
+---
+
+## 1. Product in one paragraph
+
+A wedding planner uploads the guest list and places tables, sofa zones and heaters on the venue map. The solver seats 400+ guests at once, respecting every hard rule (capacity, family feuds, wheelchair access, couples together) and sharing out the scarce **warm seats** by *need* (age, health, infants), not by who shouts loudest. When late RSVPs arrive or a heater fails, it **re-seats with the fewest possible moves**, explains *why* every guest sits where they do, tells you *exactly which rules conflict* when no plan is possible, and reads plain Hinglish notes ("Chachu ko Fufaji se door rakhna") with a deterministic parser. Every decision is reproducible: the same inputs always give the same plan. Guests scan their personal QR at the gate to find their seat.
+
+**Who it's for, this season:** December pheras run past midnight in open mandaps, and elders sit for hours in the cold. Sit-down receptions, destination and hotel weddings, and VIP/elder zones at buffet weddings all need someone to decide who gets the warm spots. The model treats a "table" as any seating zone (round table, sofa cluster near a heater, mandap row), so it fits buffet weddings too.
+
+**What sets it apart:** the scarce-warmth fairness, minimal-disruption re-solve, conflict diagnosis, "why here?" explanations, and provable determinism. Most teams will build a drag-and-drop UI with a greedy algorithm.
+
+---
+
+## 2. Domain model
+
+**Guest:** id, name, side (bride/groom/both), household_id, age, flags {wheelchair, walker, health_sensitive, infant, pregnant, vip}, diet {veg, jain, non-veg}, languages, rsvp {confirmed, maybe(p), declined, pending}, plus_one_of, pinned_zone (manual override), qr_token (random, stored hashed).
+
+**Zone (table):** id, kind {round_table, sofa_cluster, mandap_row, …}, capacity, x/y position, indoor, accessible (ramp + space), stage_distance, washroom_distance, noise (near DJ), status {active, unavailable}. **Warmth is computed, not typed** (below).
+
+**Heater:** id, x/y, power, status {on, failed}. **Wind:** direction + strength for the evening.
+
+**Warmth (deterministic physics):** for each zone, `warmth = 3 if indoor else clamp(Σ_heaters power · falloff(distance) − wind_exposure, 0, 3)`, computed in integer arithmetic (distances in decimetres, falloff from a lookup table) so it's identical on every machine. A heater failing = set it to `failed`; nearby zones lose warmth automatically, and the re-solve follows.
+
+**Relation (edge):** guest_a, guest_b, kind, weight. Kinds:
+- `must_together`: hard, only for people who truly can't be separated: couple, caregiver + wheelchair user, parent + infant.
+- `keep_apart`: hard (feuds).
+- `prefer_together` / `prefer_apart`: soft, weight −5…+5, may be asymmetric.
+- **Household is a strong soft preference** (high weight on every pair in the household), not a hard rule. This keeps warm seats fair: Nani doesn't lose her heater because her family is big.
+
+**Capacity in half-seats** (keeps everything integer): adult or child = 2, wheelchair user = 3, infant on lap = 0 (configurable). A zone of 10 chairs = 20 half-seats.
+
+**Plan version:** immutable snapshot {assignment, objective vector, solver stats, run manifest, parent_version, trigger, status {proposed, accepted, superseded}}. Automatic re-solves produce *proposed* plans; the planner accepts with one click (or turns on auto-accept on the wedding day; every accepted plan is in the event log, so replay is still exact). Supports diffs and rollback.
+
+### Preprocessing (keeps the model small)
+1. Merge `must_together` edges into **cores** (union-find). A core is usually 1–4 people.
+2. Detect contradictions *before* solving: keep_apart inside a core; a core bigger than every zone; a core with a wheelchair user but no accessible zone big enough; a pin that breaks a hard rule. Report them; don't solve.
+3. Compute each core's **need tier** for warmth from its members: tier 1 (80+, health_sensitive, infant, pregnant), tier 2 (65–79, walker), tier 3 (everyone else). Thresholds are configurable.
+4. Compute zone warmth from heaters and wind.
+
+### 2.1 Inputs (structured + natural language, deterministic)
+
+**Principle: no LLM in the decision path.** The seating plan is a pure function of the confirmed inputs. The same confirmed inputs always give the same plan, byte for byte (§3.1). Text is turned into rules by deterministic code; anything it can't read is shown to the planner to resolve with a form, never guessed.
+
+Indian wedding data rarely arrives as a clean spreadsheet: a half-filled Excel sheet, notes like "Nani ke ghutne kharab hain, heater ke paas", RSVP messages like "Hum 5 log aayenge, Dadi bhi". The app accepts these, but the solver only ever sees validated, confirmed rules.
+
+| Channel | Example | Becomes |
+|---|---|---|
+| 1. Guest sheet (CSV/XLSX, template) | name, side, household, age, phone, RSVP, flag columns, **notes** column | guest rows; notes go through the parser |
+| 2. Tags in notes (exact syntax) | `#wheelchair #age:84 @with:Rohan @apart:"Chachi (Groom side)"` | rules, no interpretation needed |
+| 3. Per-guest notes (free text, Hinglish OK) | "84 saal, wheelchair, beta Rohan saath baithega. Chachi se baat nahi hoti." | flags {wheelchair, age 84}, must_together(Nani, Rohan), keep_apart(Nani, Chachi) |
+| 4. Rule builder (UI form) | [Guest/group] [keep apart from / seat with / near / away from] [Guest/group/zone] | rules directly |
+| 5. Pasted RSVP lines | "Sharma family – 4 log aayenge" / "Mama ji nahi aa payenge" | RSVP updates (parser) |
+| 6. Venue | pick a template; place zones, heaters, stage, DJ, ramp on the canvas; set wind | zones, heaters, computed warmth |
+
+**Fixed action list** (the only things any input can produce): `add_guests`, `update_guest(flags)`, `set_rsvp`, `must_together`, `keep_apart`, `prefer_together/apart(weight)`, `group_together(selector)`, `pin(guest, zone)`, `set_zone(status|accessible)`, `set_heater(status)`. Selectors cover groups: `{side, household, tag, age_min, …}`.
+
+**Deterministic text parser** (channels 3 and 5):
+1. **Normalise:** lowercase, transliteration variants folded ("ghutne/ghutno/ghutnon", "saath/sath"), honorifics stripped ("ji", "sahab"), Devanagari mapped to the same lexicon.
+2. **Split into clauses** on punctuation and conjunctions ("aur", "and", "but", "lekin").
+3. **Match** each clause against a versioned lexicon + pattern table:
+   - flags: wheelchair, walker, "ghutne/knee", pregnant/"pet se", infant/"chhota baccha", diabetic → health, age ("84 saal", "age 84", "84 yrs");
+   - relation verbs: together ("saath", "ke paas", "with"), apart ("door", "alag", "baat nahi", "jhagda", "not with");
+   - people: guest names (exact, then normalised edit distance ≤ 1 on long names) and kinship terms (Chachu, Bua, Mama, Mausi, Nani, Dadi…) resolved relative to the note's guest via household and side;
+   - negation scope ("wheelchair nahi chahiye", "no longer feuding") flips or cancels the match.
+4. **Output** actions, each with the matched span and the lexicon rule id that produced it.
+5. **Unresolved spans** (no rule matched, ambiguous name, kinship with two candidates) become **questions** on a review card: "Which Sunita?", "We couldn't read: 'thoda sa alag rakhna Verma logon se' — add a rule?" with the rule builder prefilled. Nothing is guessed.
+6. **Preview and confirm:** proposed rules shown with the source span highlighted. Hard rules always need a click; soft preferences can be bulk-accepted.
+7. **Provenance:** each confirmed rule stores source text, span, lexicon rule id, parser version and who confirmed it. The decision log cites it ("kept away from Fufaji: your note on 18 Dec, rule APART-03").
+
+**Optional AI assist (off by default, outside the decision path):** for a span the parser couldn't read, a "Suggest" button may ask a Claude model on Bedrock for a *suggested* rule, shown prefilled in the rule builder. It is treated exactly like typing the rule by hand: the planner confirms or edits it, and the confirmed rule (not the model output) is what's stored. The solver, explanations and replays never call a model, so turning the assist off changes nothing about plans.
+
+**Testing the parser** (three corpora, so the parser isn't graded on its own templates):
+- **A. In-lexicon notes:** the generator (§6.2) writes notes from each guest's true flags/relations using the lexicon's phrasings. Sanity check.
+- **B. Held-out phrasings:** a separate template set whose phrasings are deliberately *not* in the lexicon. Measures what happens on unfamiliar text: misses must become questions, never wrong rules.
+- **C. Frozen paraphrase corpus:** about 500 notes paraphrased once, at development time, with an LLM, reviewed, and committed as test fixtures, plus about 40 hand-written hard cases (negation, sarcasm, relative kinship, same-name guests, mixed scripts, instruction-looking text). The app stays LLM-free; the test data is just varied.
+- **Targets:** zero false hard rules on all three corpora (a wrong keep-apart is worse than a missed one); every miss surfaces as an unresolved span; recall per action type reported in the README.
+
+---
+
+## 3. Optimisation core (CP-SAT) — the part to overengineer
+
+Variables: `x[c,z] ∈ {0,1}` for core c in zone z (≈ 250 cores × 40 zones ≈ 10k booleans).
+
+**Hard constraints:**
+- Each core is seated in exactly one zone.
+- Half-seats used ≤ half-seat capacity on every active zone.
+- keep_apart: `x[c,z] + x[d,z] ≤ 1` for all z.
+- Cores with a wheelchair user only in accessible zones.
+- Pins: `x[c,pinned] = 1`.
+- Critical-need guests (tier 1, configurable) get warmth ≥ 2. If that can't be met, it becomes the first item in the conflict report instead of failing silently.
+
+**Social terms, one variable per relationship** (not per relationship *and* zone):
+- Positive weight edge e = (c, d): `y_e ∈ {0,1}` with `y_e + x[c,z] − x[d,z] ≤ 1` for every z. Since c sits in exactly one zone, `y_e = 1` only if d is there too. Reward `w_e · y_e`.
+- Negative weight edge: `n_e ≥ x[c,z] + x[d,z] − 1` for every z; penalise `|w_e| · n_e`.
+- Households contribute high-weight positive edges.
+
+**Objective, solved lexicographically.** Each stage is solved, its value locked as a constraint (± configured tolerance), then the next stage runs.
+
+*Initial solve:*
+1. **Warmth fairness (leximin over need tiers):** maximise warm tier-1 people, then tier-2, then tier-3. Ties broken by `hash(seed, guest_id)`, so nobody is favoured by list order.
+2. **Social:** Σ rewards − Σ penalties (includes households).
+3. **No one alone among strangers:** `lonely_c ≥ 1 − Σ y_e` over c's positive edges; penalise.
+4. **Comfort:** VIPs near the stage, elders away from DJ noise and near washrooms, Jain/veg guests near the matching counter, shared language.
+5. **Tidiness:** penalise each *occupied* zone that is below a minimum fill. Unused zones cost 0. Symmetry breaking across identical zones.
+
+*Re-solve (late RSVPs, cancellations, heater failure):*
+1. Hard rules.
+2. **Tier-1 warmth** (so a heater failure always re-warms the most vulnerable).
+3. **Fewest moves:** Σ half_seats_c · moved_c, with `AddHint(last accepted plan)`.
+4. Tier-2 and tier-3 warmth, then social, comfort, tidiness.
+- **Large Neighbourhood Search:** fix every zone except those touched by the change plus k neighbours; widen only if no feasible plan is found.
+- Output: the diff ("6 guests moved, 0 elders lost warmth").
+
+**When there is no feasible plan:**
+1. Model every relaxable rule with an enforcement literal: each keep_apart, pin, critical-warmth rule, accessibility rule, plus **K virtual extra zones** and **capacity +2 per zone**, each guarded by an assumption "not used".
+2. Ask CP-SAT for `SufficientAssumptionsForInfeasibility` (a sufficient, not necessarily minimal, set).
+3. **Deletion pass:** drop each rule in the set in turn, re-check feasibility with a small deterministic budget, and keep only the rules that are needed. The result is a **minimal** conflict set.
+4. Report it in plain English with fixes: "Bua (keep apart from Mausi), Mausi, and the 2 accessible zones can't all hold. Add 1 accessible zone, or drop one of these rules."
+
+**Explanations ("Why is Nani at Z7?"):** per-guest breakdown of objective terms, citing rule provenance. A counterfactual ("why not Z3?") forces the alternative and re-solves with a small deterministic budget: "Putting Nani at Z3 would push Dadaji (91) out of a warm seat."
+
+**Seed portfolio, so there is always an answer and parallelism stays deterministic:**
+- A Step Functions **Map** state runs N (default 6) CP-SAT solvers in parallel Lambdas, each single-worker, with fixed seeds 1…N and the same deterministic budget.
+- A greedy baseline (need-sorted, first fit) runs alongside as the fallback.
+- Every result is scored by the **independent verifier** (§6.1). The best *verified* objective vector wins; ties → lowest seed; greedy last.
+- Simulated annealing is an optional Phase 6 extra (a visual "race"), not part of the core.
+
+**Seats within each zone (second, small exact solve; Phase 6):** after zones are fixed, assign actual seats per zone: wheelchair at the aisle seat, elders' backs to the wind, couples side by side, infants away from speakers. Each zone solves in milliseconds; place cards become exact.
+
+**Live progress:** a CP-SAT solution callback emits each improving solution as a diff event (§5.1). Events go into an in-memory queue; a background thread posts them over WebSocket, so the solver never waits on the network.
+
+### 3.1 Determinism (same confirmed inputs ⇒ same plan, byte for byte)
+
+| Source of randomness | How it's removed |
+|---|---|
+| Input order, IDs, floating point | Instance is canonicalised (sorted by stable IDs, normalised strings) and hashed (`instance_hash`). All weights, half-seats and warmth values are integers. |
+| CP-SAT parallel search | Each solver is single-worker with a fixed `random_seed`; parallelism comes from the seed portfolio (separate Lambdas), not from threads inside one solve. |
+| Wall-clock time limits | Decisions use only **deterministic budgets** (CP-SAT `max_deterministic_time`; fixed iteration counts elsewhere). A wall-clock limit exists only as a safety stop; if it triggers, the run is marked "not reproducible" and the greedy plan is used. |
+| Ties | Broken by `hash(seed, guest_id)`, never by list order or arrival time. |
+| Portfolio | Winner = best verified objective vector; ties → lowest seed; greedy last. Finish order doesn't matter. |
+| Re-solve history | Re-solves are anchored on the **last accepted plan**. Events are sequence-numbered; state = fold over the ordered event log. How RSVP bursts were batched never changes an accepted plan. |
+| Library and machine | OR-Tools version pinned; the same container image runs locally and on Lambda (fixed architecture). |
+| Text | Deterministic parser only (§2.1); explanations and decision-log messages from templates. |
+| Telemetry | Event timestamps and durations are recorded but **excluded** from the plan hash. |
+
+Every plan stores a **run manifest**: `{instance_hash, solver params, seeds, budgets, OR-Tools version, parser version, plan_hash}`. A "Reproduce" button (and CLI) re-runs from the manifest and checks the plan hash matches, which gives judges a one-click audit.
+
+---
+
+## 4. AWS architecture
+
+```
+React (Amplify Hosting) ─┬─ Cognito (planner accounts) ─┐
+                         └─ "Try the demo" sandbox token ┴─> API Gateway HTTP (throttled) ──> API Lambdas (CRUD, import, parse, export)
+        ▲                                                                                         │
+        │ WebSocket: decision events, AWS step events, plan ready                                 ▼
+        └──── API Gateway WS <── poster thread ── Solver Lambdas              DynamoDB (single table, TTL on sandboxes)
+                                                  (container image, OR-Tools)          │ Streams
+                                                          ▲                            ▼
+     Step Functions:  Load (S3 key) → Validate → Preprocess → Precheck ─┬─ infeasible → Diagnose (deletion pass)
+                                                                        └─ Parallel[ Map(seed 1..N CP-SAT) | Greedy ]
+                                                                           → Verify → Pick best → Persist (proposed) → Notify
+                                                          ▲
+                      EventBridge Pipes (DDB Stream → filter "rsvp/heater/zone changed") → EventBridge bus
+                                                          → SQS debounce queue (30 s window) → start execution
+S3: imports, exports (PDF chart, place cards, caterer lists), instances + plans + manifests (state passed between steps by S3 key), decision logs (JSONL)
+Bedrock (optional, off by default): suggestion for a span the parser couldn't read; never in the solve path
+CloudWatch dashboard + X-Ray: solve time, objective vector, optimality gap, guests moved, % tier-1 warm · AWS Budgets alarm
+```
+
+- **Infrastructure as code:** everything in AWS CDK, one `cdk deploy`. Amplify Hosting is connected to the GitHub repo once in the console (fastest path); if that blocks, the fallback is S3 + CloudFront from CDK.
+- **Region:** ap-south-1 (Mumbai).
+- **State between steps by S3 key, not by value:** Step Functions limits each step's data to 256 KB; a 400-guest instance with relations is near that. Steps pass `{instance_key, manifest_key}`.
+- **Concurrency:** every write to a plan uses optimistic locking (DynamoDB conditional write on `version`). Events are idempotent (event id dedupe), so repeated or out-of-order events don't corrupt state.
+- **Determinism in the pipeline:** the canonical instance and manifest travel with the execution; Pick-best uses the fixed tie order; automatic re-solves produce *proposed* plans anchored on the last accepted plan (§3.1).
+- **Cold starts:** the OR-Tools container takes a few seconds to start. A warm-up call runs when the solve page opens, and the UI shows "warming up" instead of a frozen screen.
+- **Public demo safety:** API Gateway throttling per route, a 1,500-guest cap, sandbox expiry after 24 h (DynamoDB TTL + S3 lifecycle), and an AWS Budgets alarm.
+- **Privacy:**
+  - QR codes carry a random per-guest token (stored hashed). The guest page shows that guest's name, zone and map only: never flags, notes, reasons or other guests.
+  - Health information and notes are visible only to the event's planner.
+  - Data encrypted at rest (DynamoDB and S3 defaults); "Delete event" removes everything.
+
+---
+
+## 5. Frontend
+
+1. **Landing:** "Try the demo wedding" (one click, own sandbox copy, no sign-up) or sign in to plan your own.
+2. **Event setup:** upload a guest CSV/XLSX (template provided); venue canvas to place zones, heaters, stage, DJ, ramp, and set wind. Warmth shading updates live as heaters move.
+3. **Review cards:** parser output with highlighted spans, "Which Sunita?" questions, rule builder form, optional "Suggest" (Bedrock).
+4. **Floor plan:** SVG canvas with warmth tint and accessibility icons. Hover a guest for "why here?". Drag to pin, which becomes a hard rule and triggers a re-solve.
+5. **Live decision view** (§5.1).
+6. **Changes feed:** late RSVP / heater failed → proposed plan with diff (who moved, why) → Accept / Reject; rollback.
+7. **Conflicts view:** minimal conflict set + suggested fixes, each fix one click.
+8. **Reproduce:** shows the manifest and re-runs it; green tick when the hash matches.
+9. **Guest page (public, mobile, from personal QR):** your zone on the map, Hindi + English.
+10. **Exports:** printable chart, place cards PDF, per-zone lists for caterers (diet counts per zone).
+
+### 5.1 Live decision view (the centrepiece screen)
+
+Shows *what the solver decides, and why, while it is solving*, using the actual guest data.
+
+**Panes:**
+- **Floor plan (live):** guests move between zones as the solver finds better plans. Each move animates; the moved guest flashes with a short reason tag ("+warmth: tier 1", "joined cousins", "away from feud").
+- **Decision log (scrolling timeline):** one line per decision, in plain language, filterable by guest, zone or rule:
+  - `PRE` Nani + Rohan (caregiver) formed one core, because of a must-together rule.
+  - `PRE` ⚠ Bua and Mausi: keep-apart, but both are pinned to Z2. Conflict.
+  - `WARMTH` Heater H3 failed: Z4 and Z5 drop from warmth 3 to 1.
+  - `STAGE 1` Tier-1 warmth: 38/40 warm (2 impossible: 40 warm seats, 42 tier-1 guests). Locked.
+  - `MOVE` Nani 84 → Z7 (heater). Displaced Rohan's college friends → Z15. +12 warmth, −1 social.
+  - `STAGE 2` Social 812 → 905. Locked.
+  - `LNS` Re-solving only Z4, Z5, Z9 (touched by heater failure).
+  - `VERIFY` Independent checker: 0 violations, objective matches.
+- **Score panel:** live chart of each objective term over time, the optimality gap closing, the current lexicographic stage highlighted.
+- **Seed race:** the N seeded solvers (and greedy), each one's best objective over time; the winner marked when Verify passes.
+- **AWS panel:** the Step Functions execution path lighting up step by step, Lambda request IDs and durations per seed, links to the execution in the console and to the manifest in S3. This shows "built on AWS" inside the product.
+- **Guest inspector:** click any guest → every decision that touched them, their zone's score breakdown, "why not Z3?" counterfactual button.
+- **Replay scrubber:** any run can be replayed at any speed after the fact (for the video, and if live WebSocket fails during the demo).
+
+**Where the decisions come from:**
+
+| Source | Decision events |
+|---|---|
+| Preprocessing | cores formed, contradictions found, need tiers assigned, warmth computed |
+| CP-SAT solution callback | each improving solution → diff from the previous one → per-guest moves, tagged with the objective terms that changed |
+| Lexicographic stages | stage start, value locked, what it cost later stages |
+| LNS (re-solve) | which zones were freed, how many guests moved |
+| Diagnosis | each rule tested in the deletion pass, the minimal conflict set |
+| Verifier | violations found / passed, objective cross-check |
+| Step Functions | state entered/exited, Lambda request id, duration (`AWS` events) |
+
+**Event design:**
+- One JSON schema for every event: `{run_id, seq, ts, phase, kind, guests[], zones[], delta{term: value}, message}`. Messages come from templates, not an LLM, so they're instant and exact.
+- Send **diffs only**, never full plans. Throttle to about 10 events/s, coalescing bursts of moves into one event. Well inside API Gateway WebSocket message limits.
+- Every event is also appended to S3 as JSONL per run, which powers replay, the guest inspector and debugging.
+- The frontend reads the same events from three sources: live WebSocket, an S3 replay file, or a local file in dev, so the UI can be built against recorded runs before the AWS pipeline exists.
+
+---
+
+## 6. Testing strategy (random preferences + every edge case)
+
+Core principle: **never trust the solver.** Every test checks its output with an independent oracle.
+
+### 6.1 Independent verifier (`verify.py`)
+Pure Python, shares no code with the solver model. Input: an instance and a plan. Output: hard violations, the recomputed objective vector, and a **local-optimality report**: whether any single move or swap of two cores would improve the warmth leximin vector. If the verifier's objective differs from the solver's, the test fails (catches modelling bugs). It also runs in production (the "Verify" step).
+
+### 6.2 Synthetic wedding generator (`gen.py`, seeded)
+Realistic Indian wedding instances, reproducible by seed:
+- Two sides; family trees (dada-dadi → chacha/bua/mama/mausi → cousins → kids); households; friend clusters (college, office, neighbours); plus-ones.
+- Age distribution with an elder bump; mobility ≈ 3–5% wheelchair, 5% walker; infants; pregnant guests.
+- **Random preferences:** each guest gets k ~ Poisson(λ) prefer_together picks, biased toward the same cluster with noise toward random people. Asymmetric likes, unrequited likes, mutual dislikes, preference cycles (A→B→C→A), references to declined or nonexistent guests.
+- Feuds: random keep_apart pairs, including *inside* the same family, at density ρ.
+- Venue generator: zones of mixed kinds and capacities, heaters placed to produce a controlled number of warm seats (scarcity ratio), wind, accessible fraction.
+- Notes for parser corpora A and B (§2.1).
+- Knobs: guests (5 → 1,500), capacity slack (−10% → +30%), warm-seat scarcity, feud density, preference density and noise, wheelchair rate.
+
+### 6.3 Property-based tests (Hypothesis, random instances)
+- **Soundness:** status FEASIBLE/OPTIMAL ⇒ verifier finds zero hard violations.
+- **Minimal conflicts:** status INFEASIBLE ⇒ the conflict set is non-empty, *and* removing any one rule in it makes the instance solvable.
+- **Completeness:** an instance built from a known valid plan (generate the plan first, then derive the rules) is never reported infeasible.
+- **Stability:** a re-solve with no changes moves 0 guests.
+- **Bounded disruption:** adding k guests with spare capacity moves ≤ f(k) others (tracked metric with an asserted ceiling).
+- **Fairness:** the verifier's local-optimality report finds no single move or swap that improves the warmth leximin vector. (A lower-need guest in a warm seat while a higher-need one is cold is allowed when packing forces it, e.g. 1 warm seat left and a tier-1 couple.)
+- **Heater failure:** after a heater fails, every tier-1 guest who can be warm is warm.
+- **Always an answer:** with a tiny budget the portfolio still returns a verified plan, or a conflict report.
+- **Determinism:** the same instance solved 20 times (and once in the Lambda container, once locally) gives the same plan hash; shuffled input order gives the same plan hash; replaying the event log reproduces every accepted plan.
+
+### 6.4 Metamorphic tests (no need to know the right answer)
+Run on small instances solved to *proven* optimality; compare objective values, not assignments (ties can legitimately pick different seats).
+- Shuffling input order ⇒ same plan hash (canonicalisation).
+- Renaming IDs or relabelling identical zones ⇒ same optimal objective vector.
+- Adding capacity or removing a keep_apart rule ⇒ warmth and social stages never get worse.
+- Scaling every soft weight by a positive constant ⇒ objective scales by the same constant.
+- Adding an unused empty zone far from heaters ⇒ same objective vector.
+
+### 6.5 Brute-force oracle
+For tiny instances (≤ 8 guests, ≤ 3 zones), enumerate every assignment and compare the true optimal objective vector with CP-SAT's. Run about 500 random tiny instances in CI. This proves the model matches the spec.
+
+### 6.6 Edge-case catalogue (explicit named tests)
+
+| Area | Cases |
+|---|---|
+| Size | 0 guests; 1 guest; 0 zones; capacity < guests (report "need N more seats"); exactly full |
+| Households and cores | household larger than any zone (split, minimal broken household pairs); household of 1; core larger than any zone (contradiction report); plus-one with no name |
+| Contradictions | keep_apart inside a core; feud graph needs more zones than exist (odd feud cycle with 2 zones); pin breaks a feud rule |
+| Accessibility | more wheelchair users than accessible half-seats; wheelchair user + caregiver; wheelchair half-seats overflow a zone |
+| Warmth | more tier-1 guests than warm seats (conflict report); everyone equal need (deterministic tie-break); 0 heaters; all heaters fail; wind flips; heater moved on canvas |
+| Preferences | wants to sit with self; with a declined guest; with a nonexistent name; asymmetric like vs dislike (hard beats soft); preference cycles; everyone wants the bride's zone |
+| Identity | duplicate rows; two different guests with the same name; Hindi/Unicode names; names with emoji or quotes |
+| RSVP dynamics | confirm → decline → confirm; burst of 20 late RSVPs in 10 s (one proposed plan); out-of-order and duplicate events; "maybe" guests |
+| Plan lifecycle | proposed plan rejected; two proposals in a row (only the latest can be accepted); rollback to an older accepted plan |
+| Concurrency | two planners edit at once (version conflict → retry); re-solve finishes after a newer change (stale result discarded) |
+| Solver limits | budget ends with incumbent (return with gap); no incumbent (greedy fallback); wall-clock safety stop (marked "not reproducible"); 1,500-guest instance |
+| Input | CSV with BOM, missing columns, ages as text, blank rows, XLSX with merged cells |
+| Text parser | ambiguous names; kinship with two candidates; rule that references nobody; negation; Devanagari and mixed script; instruction-looking text (produces nothing) |
+| Privacy and sandbox | QR token for guest A never reveals guest B; guest page never shows flags or notes; two demo sandboxes isolated; sandbox expires after 24 h; throttled requests get a clear message |
+
+### 6.7 Benchmarks
+A fixed suite of S/M/L/XL instances crossed with tight/loose capacity and scarce/plentiful warmth. Record objective vector, gap, time, % tier-1 warm and guests moved per re-solve for: greedy, 1-seed CP-SAT, N-seed portfolio (and SA if built). This goes in the README and writeup as a chart: the evidence for "execution".
+
+### 6.8 Integration and end-to-end
+- Lambda handlers against moto (DynamoDB, S3, EventBridge).
+- One deployed smoke script: import → parse → confirm → solve → late RSVP → accept → heater fails → accept → export → reproduce.
+- Playwright: the main UI flow, including the demo sandbox.
+- GitHub Actions: unit, property and metamorphic tests on every push, plus the brute-force suite and `cdk synth`.
+
+---
+
+## 7. Phases (solo, ~60 hours including sleep)
+
+Each phase has one goal, what it produces, and **exit criteria you can check**. Don't start the next phase until the current one's exit criteria pass; that keeps a working, submittable project at every point. Phases 1–3 matter most; Phase 6 is where features get cut.
+
+Times are budgets, not estimates: if a phase runs 50% over, cut scope inside it. **Time check:** Phases 0–5 total about 29 focused hours against roughly 34 waking hours to Sunday 11 AM. That only works if Phase 0 starts now.
+
+### Phase 0: Foundations (Fri, 2 h)
+**Goal:** an empty project that already deploys to AWS.
+- Fresh git repo (history starts now), monorepo layout: `solver/`, `infra/` (CDK), `web/`, `tests/`.
+- CDK stack deploys a hello Lambda, a DynamoDB table, an S3 bucket and an AWS Budgets alarm.
+- Amplify Hosting connected to the repo (console, once), serving a placeholder page.
+
+**Exit criteria:** `cdk deploy` succeeds from a clean checkout; the placeholder page loads on its Amplify URL; the budget alarm exists.
+
+### Phase 1: Model, generator, checker, event schema (Fri, 5 h → by Fri night)
+**Goal:** the problem is defined precisely and can be tested before any solving exists.
+- Domain model (cores, half-seats, heaters, computed warmth) and input parsing for structured columns and `#tags` (CSV/XLSX → instance), with validation errors that name the row.
+- Action list schema (§2.1).
+- Preprocessing: cores (union-find), contradiction checks, need tiers, warmth.
+- Synthetic wedding generator (seeded, all knobs from §6.2).
+- Independent verifier with local-optimality report (§6.1).
+- Canonicalisation and `instance_hash`.
+- **Decision event schema** (§5.1) and the event writer (JSONL locally).
+
+**Exit criteria:** the generator produces 400- and 1,000-guest weddings from a seed, identically every time; shuffled input gives the same `instance_hash`; the verifier catches a hand-broken plan for every hard rule; preprocessing emits `PRE` and `WARMTH` events to a JSONL file.
+
+### Phase 2: Core solver (Fri night → Sat morning, 5 h)
+**Goal:** correct, fast, deterministic seating, run locally.
+- CP-SAT model: hard rules, one-variable-per-relationship social terms, then the initial-solve stages (warmth leximin → social → no-one-alone → comfort → tidiness).
+- Seed portfolio runner (locally: processes; seeds 1…N) + greedy baseline + pick-best by fixed order.
+- Solution callback → diffs → `MOVE` / `STAGE` events; background poster interface (local: file).
+- Brute-force oracle, property tests, metamorphic tests (§6.3–6.5).
+- Benchmark harness, first numbers.
+
+**Exit criteria:** the determinism test passes (same plan hash across 20 runs); all tests pass on ≥ 500 random tiny instances and 200 random medium instances; a 400-guest wedding solves within budget (target ≤ 30 s per seed) and a 1,000-guest one within ≤ 90 s, with zero verifier violations; a full run produces a readable JSONL decision log.
+
+### Phase 3: Solver depth (Sat, 4 h)
+**Goal:** the features that make it stand out: change handling and honesty about what's impossible.
+- Re-solve stage order (tier-1 warmth → fewest moves → rest), hints from the last accepted plan, LNS, plan diffs, proposed/accepted lifecycle.
+- Infeasibility diagnosis: enforcement literals, virtual zones and capacity slack, deletion pass, plain-English fixes.
+- Per-guest "why here?" breakdown with provenance.
+- Solver-side edge-case tests (§6.6).
+
+**Exit criteria:** a no-change re-solve moves 0 guests; 10 late RSVPs into a 400-guest plan move ≤ 25 guests; after a heater failure every tier-1 guest who can be warm is warm; every infeasible test instance returns a minimal conflict set; every solver-side edge case in §6.6 has a passing test.
+
+### Phase 4: AWS pipeline (Sat, 5 h → end-to-end by Sat evening)
+**Goal:** the local solver running on AWS, driven by an API, streaming its decisions.
+- Solver container-image Lambda (OR-Tools, pinned version, fixed architecture).
+- Step Functions: Load → Validate → Preprocess → Precheck → Parallel[Map(seeds) | Greedy] → Verify → Pick best → Persist → Notify; diagnosis branch; state passed by S3 key.
+- DynamoDB single-table design; HTTP API Lambdas (events, guests, zones, heaters, rules, plans, accept, reproduce); Cognito login; demo sandbox token with TTL; throttling and guest cap.
+- WebSocket API with background poster; `AWS` step events; JSONL to S3 per run.
+- Import API: sheet → parser → proposed rules + questions; confirm API stores rules with provenance; run manifest with every plan.
+- Moto handler tests; deployed smoke script.
+
+**Exit criteria:** the smoke script (§6.8) passes against the deployed stack; decision and `AWS` events arrive over WebSocket during a solve; the run's JSONL and manifest are in S3; the Step Functions graph shows the Map over seeds; the plan hash from Lambda matches the local run.
+
+### Phase 5: Natural-language parser and frontend (Sat evening → Sun late morning, 8 h)
+**Goal:** a non-technical planner can use it, and anyone watching can follow what the solver decides.
+- **5a (1.5 h): Hinglish/English lexicon parser** (§2.1): normalisation, clauses, negation, name + kinship resolution, unresolved-span questions; corpora A and B; corpus C generated once and committed.
+- **5b (6.5 h): frontend** (can start against JSONL files recorded in Phase 2):
+  - landing with "Try the demo wedding";
+  - import, review cards, rule builder;
+  - venue canvas with heaters and live warmth shading;
+  - floor plan, drag-to-pin;
+  - **live decision view** (§5.1) including the AWS panel and replay scrubber;
+  - changes feed with Accept/Reject, conflicts view, Reproduce.
+
+**Exit criteria:** the parser has zero false hard rules on corpora A, B and C, and every miss is a question; on the deployed site, someone who hasn't seen it can click "Try the demo wedding", solve, see why a chosen guest sits where they do, fail a heater and accept the new plan, without help; replay works with WebSocket turned off.
+
+**Checkpoint (Sun ~11 AM):** Phases 0–5 = a complete, winning-quality submission. Everything after this is extra.
+
+### Phase 6: Extras, in priority order (Sun, until 3 PM)
+**Goal:** the most impressive extras that fit. Stop at 3 PM wherever you are.
+1. Event-driven changes: EventBridge Pipes (DynamoDB Stream → filter) → bus → SQS debounce → proposed plan.
+2. QR guest page with per-guest tokens ("find my seat").
+3. Seats within each zone (aisle seat for wheelchairs, backs to the wind, couples side by side).
+4. CloudWatch dashboard + X-Ray.
+5. Counterfactual "why not Z3?".
+6. Pasted RSVP lines; optional Bedrock "Suggest" for unreadable spans (off by default).
+7. Multiple functions (mehendi, sangeet, pheras, reception): each elder warm at every function, friend groups rotate.
+8. Simulated annealing as a visual race; exports (PDF chart, place cards, caterer lists); "maybe" RSVPs with reserve seats; CI with GitHub Actions.
+
+**Exit criteria (per item):** works on the deployed site and has at least one test. An unfinished item is removed or hidden, not left half-working.
+
+### Phase 7: Harden and freeze (Sun, 3–6 PM)
+**Goal:** nothing breaks during recording or judging.
+- Run the full test suite and benchmark suite; fix regressions only.
+- Seed a polished demo wedding (named families, December pheras + reception venue, realistic heaters) as the sandbox template.
+- Playwright run of the main flow on the deployed site.
+- README "For judges" section first: demo link, three things to click, how to check determinism (Reproduce), how to run the tests.
+- **6 PM: feature freeze.**
+
+**Exit criteria:** all tests green; "Try the demo wedding" works in a fresh signed-out browser; benchmark chart exported for the README.
+
+### Phase 8: Ship (Sun, 6–11 PM)
+**Goal:** a submission judges can score without asking anything.
+- 6–9 PM: record the demo (§8). Warm the Lambdas first; use replay mode as backup if live solving misbehaves.
+- 9–10:30 PM: README (for-judges section, architecture diagram, how to run, test approach, benchmarks, parser accuracy, AI tools used, credits) and writeup (problem, build, where AWS fits, privacy).
+- 10:30–11 PM: submit; video checked signed-out; repo public.
+
+**Exit criteria:** every box in §9 ticked; form submitted before 11 PM.
+
+---
+
+## 8. Demo video (3:00)
+
+| Time | Beat |
+|---|---|
+| 0:00–0:20 | The problem: December pheras at 1 AM, 400 guests, 6 heaters, Nani is 84, two uncles who don't speak. |
+| 0:20–0:50 | Upload guest list → Hinglish notes become highlighted rules → place heaters, warmth shading appears. |
+| 0:50–1:20 | Solve → plan improves live; seed race; AWS panel lights up the Step Functions path. |
+| 1:20–1:45 | "Why is Nani here?" → warm seats went by need, citing the note that set it. |
+| 1:45–2:15 | Twist 1: 9 late RSVPs → proposed plan moves only 7 guests → Accept. Twist 2: heater H3 fails → elders re-warmed, diff shown. |
+| 2:15–2:35 | An impossible rule → minimal conflict report with one-click fixes. "Reproduce" → same plan hash. |
+| 2:35–3:00 | Guest scans QR → finds seat on phone. Close on architecture + benchmark and test numbers. |
+
+---
+
+## 9. Submission checklist
+- [ ] Public repo, history starts after the event began, commits throughout.
+- [ ] README opens with "For judges"; then problem, architecture diagram, deploy, tests, benchmarks, parser accuracy, AI tools used, third-party credits.
+- [ ] Video ≤ 3:00 on YouTube (unlisted OK), AWS visibly used, plays signed-out.
+- [ ] Writeup: problem, what was built, where AWS fits, privacy approach.
+- [ ] "Try the demo wedding" works signed-out; throttling and budget alarm on.
+- [ ] AWS Builder Center verification done.

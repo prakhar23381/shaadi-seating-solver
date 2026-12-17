@@ -1,0 +1,24 @@
+[project]
+name = "shaadi-seating"
+version = "0.1.0"
+description = "Deterministic wedding seating solver (Winter Hacks 2026)"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "ortools==9.15.6755",
+    "pydantic>=2.9,<3",
+    "openpyxl>=3.1,<4",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "hypothesis>=6.100", "moto[dynamodb,s3,events]>=5", "boto3>=1.35"]
+
+[build-system]
+requires = ["setuptools>=69"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["solver"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["slow: long-running tests (benchmarks, large instances)"]
