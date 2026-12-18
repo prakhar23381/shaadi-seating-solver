@@ -3,7 +3,12 @@ import { fileURLToPath } from "node:url";
 import * as cdk from "aws-cdk-lib";
 import { Construct } from "constructs";
 import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
-import { HttpLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { HttpLambdaIntegration, WebSocketLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
+import { HttpLambdaAuthorizer, HttpLambdaResponseType } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
+import * as cognito from "aws-cdk-lib/aws-cognito";
+import { Platform } from "aws-cdk-lib/aws-ecr-assets";
+import * as sfn from "aws-cdk-lib/aws-stepfunctions";
+import * as tasks from "aws-cdk-lib/aws-stepfunctions-tasks";
 import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
 import * as lambda from "aws-cdk-lib/aws-lambda";
@@ -89,6 +94,161 @@ export class ShaadiStack extends cdk.Stack {
       cdk.Annotations.of(this).addWarning("No budgetEmail context given: the budget exists but sends no alerts.");
     }
 
+    // ---------------------------------------------------------------------------------------------------------
+    // Planner accounts. Demo visitors use a sandbox token instead (POST /sandbox), so judges never need to sign up.
+    const userPool = new cognito.UserPool(this, "Planners", {
+      selfSignUpEnabled: true,
+      signInAliases: { email: true },
+      autoVerify: { email: true },
+      passwordPolicy: { minLength: 8, requireSymbols: false },
+      accountRecovery: cognito.AccountRecovery.EMAIL_ONLY,
+      removalPolicy: removal,
+    });
+    const userPoolClient = userPool.addClient("Web", {
+      authFlows: { userPassword: true, userSrp: true },
+      generateSecret: false,
+      preventUserExistenceErrors: true,
+    });
+
+    // One container image (OR-Tools pinned, linux/arm64) for every Python Lambda; each function picks a handler.
+    const solverDir = path.join(here, "..", "..", "solver");
+    const image = (cmd: string) =>
+      lambda.DockerImageCode.fromImageAsset(solverDir, { platform: Platform.LINUX_ARM64, cmd: [cmd] });
+    const logGroup = (id: string) =>
+      new logs.LogGroup(this, id, { retention: logs.RetentionDays.ONE_WEEK, removalPolicy: removal });
+    const baseEnv = { TABLE_NAME: table.tableName, BUCKET_NAME: bucket.bucketName };
+
+    // WebSocket API: browsers subscribe to one wedding and receive decision events while it solves.
+    const wsFn = new lambda.DockerImageFunction(this, "WsFn", {
+      code: image("shaadi_aws.wsconnect.handler"),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 512,
+      timeout: cdk.Duration.seconds(10),
+      environment: { ...baseEnv, USER_POOL_ID: userPool.userPoolId, USER_POOL_CLIENT_ID: userPoolClient.userPoolClientId },
+      logGroup: logGroup("WsLogs"),
+    });
+    table.grantReadWriteData(wsFn);
+    const wsInt = new WebSocketLambdaIntegration("WsInt", wsFn);
+    const wsApi = new apigwv2.WebSocketApi(this, "Ws", {
+      connectRouteOptions: { integration: wsInt },
+      disconnectRouteOptions: { integration: wsInt },
+      defaultRouteOptions: { integration: wsInt },
+    });
+    const wsStage = new apigwv2.WebSocketStage(this, "WsProd", { webSocketApi: wsApi, stageName: "prod", autoDeploy: true });
+    const wsCallback = `https://${wsApi.apiId}.execute-api.${this.region}.amazonaws.com/${wsStage.stageName}`;
+
+    // Solver steps: Prepare, Seed, Greedy, Pick, Diagnose, Persist, Notify (CP-SAT single worker => 1 vCPU).
+    const solverFn = new lambda.DockerImageFunction(this, "SolverFn", {
+      code: image("shaadi_aws.steps.handler"),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 2048,
+      timeout: cdk.Duration.minutes(15),
+      environment: { ...baseEnv, WS_ENDPOINT: wsCallback },
+      tracing: lambda.Tracing.ACTIVE,
+      logGroup: logGroup("SolverLogs"),
+    });
+    table.grantReadWriteData(solverFn);
+    bucket.grantReadWrite(solverFn);
+    wsStage.grantManagementApiAccess(solverFn);
+
+    // Step Functions: state travels as S3 keys; the Map runs one Lambda per seed in parallel.
+    const step = (id: string, name: string, wrap: "ctx" | "item" = "ctx") =>
+      new tasks.LambdaInvoke(this, id, {
+        lambdaFunction: solverFn,
+        payload: sfn.TaskInput.fromObject({ step: name, [wrap]: sfn.JsonPath.entirePayload }),
+        payloadResponseOnly: true,
+        retryOnServiceExceptions: true,
+      });
+    const fail = step("RecordFailure", "fail");
+    const catchAll = <T extends sfn.TaskStateBase>(t: T): T => {
+      t.addCatch(fail, { resultPath: "$.error" });
+      return t;
+    };
+
+    const prepare = catchAll(step("Prepare", "prepare"));
+    const seeds = new sfn.Map(this, "SeedPortfolio", {
+      itemsPath: "$.seeds",
+      itemSelector: { "ctx.$": "$", "seed.$": "$$.Map.Item.Value" },
+      maxConcurrency: 4,
+    }).itemProcessor(step("SolveSeed", "seed", "item"));
+    const solve = new sfn.Parallel(this, "SolveInParallel", { resultPath: "$.results" })
+      .branch(seeds)
+      .branch(step("Greedy", "greedy"))
+      .addCatch(fail, { resultPath: "$.error" });
+    const pick = catchAll(step("PickBest", "pick"));
+    const diagnose = catchAll(step("Diagnose", "diagnose"));
+    const persist = catchAll(step("Persist", "persist"));
+    const notify = catchAll(step("Notify", "notify"));
+    diagnose.next(notify);
+    const definition = prepare.next(
+      new sfn.Choice(this, "InputValid")
+        .when(
+          sfn.Condition.booleanEquals("$.ok", true),
+          solve.next(pick).next(
+            new sfn.Choice(this, "PlanFound")
+              .when(sfn.Condition.booleanEquals("$.feasible", true), persist.next(notify))
+              .otherwise(diagnose),
+          ),
+        )
+        .otherwise(diagnose),
+    );
+    const machine = new sfn.StateMachine(this, "Solve", {
+      definitionBody: sfn.DefinitionBody.fromChainable(definition),
+      timeout: cdk.Duration.minutes(30),
+      tracingEnabled: true,
+      logs: { destination: logGroup("SolveMachineLogs"), level: sfn.LogLevel.ERROR },
+    });
+
+    // HTTP API: one Lambda, routed by path; a Lambda authorizer accepts sandbox tokens or Cognito tokens.
+    const apiFn = new lambda.DockerImageFunction(this, "ApiFn", {
+      code: image("shaadi_aws.api.handler"),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 1024,
+      timeout: cdk.Duration.seconds(29),
+      environment: { ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn, SOLVER_FUNCTION: solverFn.functionName },
+      tracing: lambda.Tracing.ACTIVE,
+      logGroup: logGroup("ApiLogs"),
+    });
+    table.grantReadWriteData(apiFn);
+    bucket.grantReadWrite(apiFn);
+    bucket.grantDelete(apiFn);
+    machine.grantStartExecution(apiFn);
+    solverFn.grantInvoke(apiFn);
+
+    const authFn = new lambda.DockerImageFunction(this, "AuthFn", {
+      code: image("shaadi_aws.auth.authorizer"),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 512,
+      timeout: cdk.Duration.seconds(10),
+      environment: { ...baseEnv, USER_POOL_ID: userPool.userPoolId, USER_POOL_CLIENT_ID: userPoolClient.userPoolClientId },
+      logGroup: logGroup("AuthLogs"),
+    });
+    table.grantReadData(authFn);
+    const authorizer = new HttpLambdaAuthorizer("Auth", authFn, {
+      responseTypes: [HttpLambdaResponseType.SIMPLE],
+      identitySource: ["$request.header.Authorization"],
+      resultsCacheTtl: cdk.Duration.minutes(5),
+    });
+    const apiInt = new HttpLambdaIntegration("ApiInt", apiFn);
+    const [sandboxRoute] = api.addRoutes({ path: "/sandbox", methods: [apigwv2.HttpMethod.POST], integration: apiInt });
+    for (const p of ["/events", "/events/{proxy+}"]) {
+      api.addRoutes({
+        path: p,
+        methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE],
+        integration: apiInt,
+        authorizer,
+      });
+    }
+    api.addRoutes({ path: "/warm", methods: [apigwv2.HttpMethod.POST], integration: apiInt, authorizer });
+    // A demo sandbox runs a generator and writes S3 + DynamoDB: allow a trickle, not a flood.
+    // routeSettings is raw JSON (PascalCase), and the route must exist before the stage refers to it.
+    stage.routeSettings = { "POST /sandbox": { ThrottlingBurstLimit: 3, ThrottlingRateLimit: 0.5 } };
+    stage.node.addDependency(sandboxRoute);
+
+    new cdk.CfnOutput(this, "WsUrl", { value: `${wsStage.url}` });
+    new cdk.CfnOutput(this, "UserPoolId", { value: userPool.userPoolId });
+    new cdk.CfnOutput(this, "UserPoolClientId", { value: userPoolClient.userPoolClientId });
+    new cdk.CfnOutput(this, "StateMachineArn", { value: machine.stateMachineArn });
     new cdk.CfnOutput(this, "ApiUrl", { value: api.apiEndpoint });
     new cdk.CfnOutput(this, "BucketName", { value: bucket.bucketName });
     new cdk.CfnOutput(this, "TableName", { value: table.tableName });

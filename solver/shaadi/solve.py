@@ -11,7 +11,8 @@ Re-solve (an anchor plan is given: late RSVPs, cancellations, heater failure):
 so a change re-warms the most vulnerable first, then disturbs as few seated guests as possible.
 
 Determinism: one search worker, a fixed seed, and deterministic-time budgets (never wall-clock budgets) for every
-decision. A wall-clock limit exists only as a safety stop; if it triggers, the result is marked not reproducible.
+decision. Same pinned build + same input => same plan hash. The reference build is the linux/arm64 container image the
+Lambdas run; OR-Tools' native macOS build can search differently (LP floating point), so compare hashes in the image. A wall-clock limit exists only as a safety stop; if it triggers, the result is marked not reproducible.
 """
 from __future__ import annotations
 
@@ -58,6 +59,11 @@ class SolverParams(BaseModel):
     lns_patience: int = Field(60, ge=1, description="Stop a stage after this many failed neighbourhoods in a row.")
     wall_clock_safety_s: float = Field(600.0, gt=0, description="Safety stop only; never decides anything.")
     workers: int = Field(1, ge=1, le=16, description="Sub-solvers interleaved deterministically in one thread.")
+    lp: bool = Field(True, description="CP-SAT's LP relaxation. It proves the warmth stage optimal in under a second "
+                                       "(without it, 400 guests lose a third of tier-2 warmth). Its floating point "
+                                       "differs between OR-Tools' macOS and Linux builds, so the reference platform "
+                                       "for plan hashes is the pinned linux/arm64 container image (Lambda, or "
+                                       "scripts/solve-in-container.sh locally).")
     events: bool = True
 
 
@@ -329,7 +335,7 @@ class _Progress(cp_model.CpSolverSolutionCallback):
         if self.log is None:
             return
         cur = self.sm.assignment_of(self.boolean_value)
-        value = int(self.objective_value)
+        value = round(self.objective_value)
         if self.prev is None:
             n = sum(len(self.sm.cores[ci].members) for ci in cur)
             self.log.emit("MOVE", "first_plan", f"First complete plan: all {n} guests seated.",
@@ -378,6 +384,7 @@ def _solver(params: SolverParams, budget: float, workers: int | None = None) -> 
     p.num_workers = w
     p.interleave_search = w > 1
     p.random_seed = params.seed
+    p.linearization_level = 1 if params.lp else 0
     p.max_deterministic_time = budget
     p.max_time_in_seconds = params.wall_clock_safety_s
     return sv
@@ -427,6 +434,7 @@ def _evaluate(sm: SeatingModel, assign: dict[int, str]) -> dict[str, int] | None
     sm.m.Maximize(sm.stage_exprs["social"] + sm.stage_exprs["rest"])
     sv = cp_model.CpSolver()
     sv.parameters.num_workers = 1
+    sv.parameters.linearization_level = 0          # x is fixed: the LP can't change the answer, only cost time
     st = sv.Solve(sm.m)
     sm.m.ClearAssumptions()
     if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
@@ -475,7 +483,7 @@ def _lns(sm: SeatingModel, name: str, current: dict[int, str], iters: int, param
                         if current[gci] != z:
                             moved.append(gci)
                             current[gci] = z
-                    gain = int(sv.objective_value) - vals[name]
+                    gain = round(sv.objective_value) - vals[name]
                     if ev:
                         ev.emit("LNS", f"{name}.improved", f"Re-seated {', '.join(sorted(free_zones))}: {name} "
                                 f"+{gain} ({sum(len(sm.cores[c].members) for c in moved)} guests moved).",
@@ -556,7 +564,7 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
                          wall_time=round(wall, 3), solutions=cb.count)
         found = st in (cp_model.OPTIMAL, cp_model.FEASIBLE)
         if name == first and start is not None and (
-                not found or int(sv.objective_value) < start[1][name]):
+                not found or round(sv.objective_value) < start[1][name]):
             # The whole-model search did worse than greedy within budget: start from greedy and let LNS improve it.
             prev, final_values = dict(start[0]), start[1]["_terms"]
             st = cp_model.FEASIBLE
@@ -573,7 +581,7 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
                                stages=stages, issues=prep.issues, manifest=manifest)
         value: int | None = value_override
         if found:
-            value = int(sv.objective_value)
+            value = round(sv.objective_value)
             prev = sm.assignment_of(sv.boolean_value)
             final_values = sm.term_values(sv.value)
         # else: the whole-model search found nothing new; the previous plan still satisfies every lock, so LNS

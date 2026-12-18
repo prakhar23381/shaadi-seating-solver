@@ -150,6 +150,7 @@ class _RelaxModel:
         sv = cp_model.CpSolver()
         sv.parameters.num_workers = 1
         sv.parameters.random_seed = 1
+        sv.parameters.linearization_level = 0       # same answer on every platform
         sv.parameters.max_deterministic_time = budget
         st = sv.Solve(self.m)
         return st, sv

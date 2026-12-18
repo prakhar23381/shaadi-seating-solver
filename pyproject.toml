@@ -10,7 +10,9 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8", "hypothesis>=6.100", "moto[dynamodb,s3,events]>=5", "boto3>=1.35"]
+aws = ["boto3>=1.35", "pyjwt[crypto]>=2.9"]
+dev = ["pytest>=8", "hypothesis>=6.100", "moto[dynamodb,s3,events,stepfunctions]>=5", "boto3>=1.35",
+       "pyjwt[crypto]>=2.9", "websockets>=13"]
 
 [build-system]
 requires = ["setuptools>=69"]
@@ -18,6 +20,7 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["solver"]
+include = ["shaadi*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

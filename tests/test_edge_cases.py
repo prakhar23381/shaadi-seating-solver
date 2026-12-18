@@ -266,3 +266,18 @@ def test_1500_guests():
     r = solve(inst)
     rep = verify(inst, r.plan, check_local=False)
     assert rep.ok
+
+
+def test_negative_objective_is_rounded_not_truncated():
+    """Regression: CP-SAT reported -0.9999999999999998 for a social score of -1; int() made it 0 and the lock
+    'social >= 0' made the next stage infeasible."""
+    inst = make_instance(
+        [{"id": f"g{i}", "name": f"G{i}", "age": 4, **({"household": "h1"} if i in (1, 2) else {})} for i in range(6)],
+        [{"id": "Z0", "capacity": 2}, {"id": "Z1", "capacity": 4, "x": 70}],
+        relations=[{"a": "g0", "b": "g1", "kind": "must_together"},
+                   {"a": "g0", "b": "g1", "kind": "prefer", "weight": -1},
+                   {"a": "g0", "b": "g1", "kind": "prefer", "weight": -3}],
+        settings=Settings(critical_hard=False, min_fill_pct=0))
+    r = solve(inst, TINY)
+    ok(inst, r)
+    assert r.objective["social"] == -1

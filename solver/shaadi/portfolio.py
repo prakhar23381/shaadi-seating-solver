@@ -85,8 +85,24 @@ def run_portfolio(inst: Instance, seeds: list[int] = (1, 2, 3), base: SolverPara
             p = p.model_copy(update={"events": i == 0})
             results.append(solve(prep.instance, p, log if i == 0 else None, prep=prep, anchor=anchor))
 
+    g = greedy(prep, seed=base.seed)
+    return pick(prep, list(zip(seeds, results)), g, base.seed, log=log, anchor=anchor)
+
+
+def greedy_result(prep, g: dict[str, str] | None, seed: int, anchor: Plan | None = None) -> SolveResult:
+    ih = instance_hash(prep.instance)
+    return SolveResult(status="feasible" if g is not None else "unknown", assignment=g or {}, issues=prep.issues,
+                       manifest=Manifest(instance_hash=ih, plan_hash=plan_hash(g) if g else None, solver="greedy",
+                                         seed=seed, params={},
+                                         anchor_hash=plan_hash(anchor.assignment) if anchor is not None else None))
+
+
+def pick(prep, seeded: list[tuple[int, SolveResult]], greedy_assignment: dict[str, str] | None, greedy_seed: int,
+         log: EventLog | None = None, anchor: Plan | None = None) -> PortfolioResult:
+    """Verify every candidate independently and pick the best: the same code locally and in the Step Functions
+    'Pick best' state, so both choose the same plan."""
     entries: list[tuple[Candidate, SolveResult, int]] = []
-    for sd, r in zip(seeds, results):
+    for sd, r in seeded:
         c = Candidate(solver="cpsat", seed=sd, status=r.status,
                       deterministic_time=round(sum(s.deterministic_time for s in r.stages), 3),
                       wall_time=round(sum(s.wall_time for s in r.stages), 3))
@@ -98,19 +114,16 @@ def run_portfolio(inst: Instance, seeds: list[int] = (1, 2, 3), base: SolverPara
                 c.moves = _moves(anchor, r.assignment)
         entries.append((c, r, sd))                  # ties: lowest seed wins, whatever the list order
 
-    g = greedy(prep, seed=base.seed)
-    gc = Candidate(solver="greedy", seed=None, status="feasible" if g is not None else "unknown")
-    gr = SolveResult(status=gc.status, assignment=g or {}, issues=prep.issues,
-                     manifest=Manifest(instance_hash=ih, plan_hash=plan_hash(g) if g else None, solver="greedy",
-                                       seed=base.seed, params={}))
-    if g is not None:
-        rep = verify(prep.instance, Plan(assignment=g), check_local=False)
+    gr = greedy_result(prep, greedy_assignment, greedy_seed, anchor)
+    gc = Candidate(solver="greedy", seed=None, status=gr.status)
+    if greedy_assignment is not None:
+        rep = verify(prep.instance, Plan(assignment=greedy_assignment), check_local=False)
         gc.vector, gc.violations = list(rep.vector), len(rep.violations)
         gr.objective = rep.objective
         if anchor is not None:
-            gc.moves = _moves(anchor, g)
-            gr.manifest.anchor_hash = plan_hash(anchor.assignment)
+            gc.moves = _moves(anchor, greedy_assignment)
     entries.append((gc, gr, 10 ** 9))            # greedy always last on ties
+    seeds = [sd for sd, _ in seeded]
 
     if log is not None:
         for c, _, _ in entries:

@@ -25,6 +25,8 @@ class Event(BaseModel):
     zones: list[str] = Field(default_factory=list)
     delta: dict[str, int] = Field(default_factory=dict)
     message: str
+    source: str = ""          # which process emitted it (e.g. "prepare", "seed-2", "pick"); events from parallel
+                              # Lambdas are merged by (ts, source, seq)
 
 
 Sink = Callable[[Event], None]
@@ -47,8 +49,10 @@ class JsonlSink:
 
 
 class EventLog:
-    def __init__(self, run_id: str, sinks: Iterable[Sink] = (), clock: Callable[[], float] = time.time):
+    def __init__(self, run_id: str, sinks: Iterable[Sink] = (), clock: Callable[[], float] = time.time,
+                 source: str = ""):
         self.run_id = run_id
+        self.source = source
         self.sinks = list(sinks)
         self.events: list[Event] = []
         self._clock = clock
@@ -56,7 +60,8 @@ class EventLog:
     def emit(self, phase: Phase, kind: str, message: str, *, guests: Iterable[str] = (), zones: Iterable[str] = (),
              delta: dict[str, int] | None = None) -> Event:
         e = Event(run_id=self.run_id, seq=len(self.events) + 1, ts=self._clock(), phase=phase, kind=kind,
-                  guests=list(guests), zones=list(zones), delta=dict(delta or {}), message=message)
+                  guests=list(guests), zones=list(zones), delta=dict(delta or {}), message=message,
+                  source=self.source)
         self.events.append(e)
         for s in self.sinks:
             s(e)

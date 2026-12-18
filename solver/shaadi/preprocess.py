@@ -85,6 +85,21 @@ def _names(guests: dict[str, Guest], ids) -> str:
     return ", ".join(guests[i].name for i in ids)
 
 
+
+def _need(c) -> str:
+    return "needs" if len(c.members) == 1 else "need"
+
+
+def _room(c, guests) -> str:
+    """'room for 1 wheelchair user' / 'room for 3 people, 1 in a wheelchair' (not '1.5 seats')."""
+    wc = sum(1 for g in c.members if guests[g].has("wheelchair"))
+    n = len(c.members)
+    if wc == n:
+        return f"room for {n} wheelchair user{'s' if n != 1 else ''}"
+    if wc:
+        return f"room for {n} people, {wc} in a wheelchair"
+    return f"room for {n} {'person' if n == 1 else 'people'}"
+
 def prepare(inst: Instance, log: EventLog | None = None) -> Prepared:
     inst = canonicalize(inst)
     s = inst.settings
@@ -179,8 +194,8 @@ def prepare(inst: Instance, log: EventLog | None = None) -> Prepared:
             issue("error", "CORE_TOO_BIG", f"{_names(guests, c.members)} must sit together but need {c.half_seats / 2:g} "
                   f"seats; the biggest zone has {max_cap / 2:g}.", c.members)
         if c.wheelchair and not any(z.accessible and 2 * z.capacity >= c.half_seats for z in active.values()):
-            issue("error", "NO_ACCESSIBLE_ZONE", f"{_names(guests, c.members)} need an accessible zone with room for "
-                  f"{c.half_seats / 2:g}; there is none.", c.members)
+            issue("error", "NO_ACCESSIBLE_ZONE", f"{_names(guests, c.members)} {_need(c)} an accessible zone with "
+                  f"{_room(c, guests)}; there is none.", c.members)
         if c.pinned_zone:
             z = zones_all.get(c.pinned_zone)
             if z is None or z.status != "active":
@@ -201,12 +216,12 @@ def prepare(inst: Instance, log: EventLog | None = None) -> Prepared:
         legal = [z for z in active.values() if 2 * z.capacity >= c.half_seats
                  and (not c.wheelchair or z.accessible) and (not c.critical or z.id in warm_ids)]
         if not legal and (c.wheelchair and c.critical):
-            issue("error", "NO_WARM_ACCESSIBLE_ZONE", f"{_names(guests, c.members)} need a zone that is warm and "
-                  f"wheelchair accessible with room for {c.half_seats / 2:g}; there is none. Put a heater by an "
+            issue("error", "NO_WARM_ACCESSIBLE_ZONE", f"{_names(guests, c.members)} {_need(c)} a zone that is warm and "
+                  f"wheelchair accessible with {_room(c, guests)}; there is none. Put a heater by an "
                   f"accessible zone.", c.members)
         elif not legal and c.critical and warm_ids:
-            issue("error", "NO_WARM_ZONE_BIG_ENOUGH", f"{_names(guests, c.members)} must be warm and need room for "
-                  f"{c.half_seats / 2:g}; no warm zone is that big.", c.members)
+            issue("error", "NO_WARM_ZONE_BIG_ENOUGH", f"{_names(guests, c.members)} must be warm and {_need(c)} "
+                  f"{_room(c, guests)}; no warm zone is that big.", c.members)
 
     need = sum(c.half_seats for c in cores)
     have = sum(2 * z.capacity for z in active.values())

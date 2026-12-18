@@ -1,0 +1,5 @@
+# Pinned for the Lambda container image: the plan hash must match a local run with the same versions.
+ortools==9.15.6755
+pydantic==2.14.4
+openpyxl==3.1.5
+pyjwt[crypto]==2.15.1

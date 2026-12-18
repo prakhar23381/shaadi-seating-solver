@@ -46,6 +46,34 @@ npx cdk bootstrap            # once per account/region
 npx cdk deploy               # optional: -c budgetEmail=<your email> for budget alerts
 ```
 
+Needs Docker: every Python Lambda runs one container image (`solver/Dockerfile`, linux/arm64, OR-Tools pinned).
+
+What gets deployed (ap-south-1):
+
+| Piece | Role |
+|---|---|
+| Step Functions `Solve` | Prepare → Parallel[ Map over seeds (one Lambda each) \| Greedy ] → Pick best → Persist → Notify, with a Diagnose branch when there's no plan. State passes as S3 keys. |
+| Lambda `SolverFn` | The steps above (`shaadi_aws/steps.py`); streams decision events while it solves |
+| Lambda `ApiFn` + HTTP API | Events, edits (as actions, optimistic locking), sheet import, solve, plans (accept / reject / rollback / reproduce), why-here (`shaadi_aws/api.py`) |
+| Lambda `AuthFn` | Authorizer: demo sandbox tokens or Cognito planner tokens |
+| WebSocket API + `WsFn` | Live decision events and AWS step events to the browser |
+| DynamoDB (single table) | Events, plan versions, runs, connections, sandbox tokens (TTL) |
+| S3 | Instances, plans, manifests, one JSONL decision log per run; `sandbox/` expires after a day |
+| Cognito | Planner accounts (demo visitors don't need one) |
+
+End-to-end check against the deployed stack (sandbox → import → solve → late RSVPs → heater failure → reproduce,
+and the Lambda plan hash compared with a local run of the same image):
+
+```bash
+.venv/bin/python scripts/smoke.py
+```
+
+**Determinism across machines.** The same input gives the same plan hash on the same pinned build. The reference
+build is the container image: run `scripts/solve-in-container.sh solve wedding.json -o plan.json` to get exactly
+what Lambda gets. OR-Tools' native macOS build can choose a different (equally verified) plan, because CP-SAT's LP
+relaxation uses floating point that differs between platforms; turning the LP off made platforms agree but cost a
+third of tier-2 warmth at 400 guests, so it stays on.
+
 ### Frontend (AWS Amplify)
 
 The web app is hosted on the newer AWS Amplify (`aws amplifygen3`), app `shaadi-seating-solver` in ap-south-1,

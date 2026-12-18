@@ -1,0 +1,370 @@
+"""HTTP API (API Gateway HTTP API, payload 2.0). One Lambda, routed by method + path.
+
+  POST   /sandbox                               demo wedding + 24 h token (no login; throttled hard)
+  GET    /events                                planner's events
+  POST   /events                                new event {name}
+  GET    /events/{id}                           event, current instance, plans, recent runs
+  DELETE /events/{id}                           delete everything (DynamoDB items and S3 objects)
+  POST   /events/{id}/actions                   apply actions {actions, expected_version} (optimistic lock)
+  POST   /events/{id}/uploads                   presigned S3 PUT for a guest sheet {filename}
+  POST   /events/{id}/import                    parse an uploaded sheet {key, filename}: proposed actions + questions
+  POST   /events/{id}/solve                     start a run {seeds?, fresh?, trigger?}
+  GET    /events/{id}/runs/{run}                run status
+  GET    /events/{id}/runs/{run}/events         the run's decision log (JSONL as a JSON list)
+  GET    /events/{id}/runs/{run}/diagnosis      why there's no plan
+  GET    /events/{id}/plans                     plan versions
+  GET    /events/{id}/plans/{v}                 one plan: assignment, objective, diff, manifest
+  POST   /events/{id}/plans/{v}/accept|reject|rollback|reproduce
+  GET    /events/{id}/why/{guest}?not=Z&version=v   explanation
+  POST   /warm                                  wake the solver container (cold starts)
+"""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import re
+import secrets
+import time
+
+import boto3
+from pydantic import ValidationError
+
+from shaadi.actions import ActionList, AddGuests, apply_actions
+from shaadi.canonical import instance_hash
+from shaadi.explain import why_here, why_not
+from shaadi.generator import GenConfig, generate
+from shaadi.model import Instance, Plan
+from shaadi.plans import diff
+from shaadi.sheet import import_sheet
+
+from .store import Conflict, NotFound, Store
+
+MAX_GUESTS = 1500
+DEFAULT_SEEDS = [1, 2, 3]
+DEMO_SEED, DEMO_GUESTS = 2026, 150
+
+_store: Store | None = None
+_sfn = None
+_lambda = None
+
+
+def store() -> Store:
+    global _store
+    if _store is None:
+        _store = Store()
+    return _store
+
+
+def sfn():
+    global _sfn
+    if _sfn is None:
+        _sfn = boto3.client("stepfunctions")
+    return _sfn
+
+
+class HttpError(Exception):
+    def __init__(self, status: int, message: str, **extra):
+        super().__init__(message)
+        self.status, self.extra = status, extra
+
+
+def respond(status: int, body) -> dict:
+    return {"statusCode": status, "headers": {"content-type": "application/json"},
+            "body": json.dumps(body, ensure_ascii=False, default=str)}
+
+
+# ---------------------------------------------------------------------------------------------------------- routing
+ROUTES: list[tuple[str, re.Pattern, callable]] = []
+
+
+def route(method: str, pattern: str):
+    rx = re.compile("^" + re.sub(r"\{(\w+)\}", r"(?P<\1>[^/]+)", pattern) + "$")
+
+    def deco(fn):
+        ROUTES.append((method, rx, fn))
+        return fn
+    return deco
+
+
+def handler(event, context=None) -> dict:
+    method = event.get("requestContext", {}).get("http", {}).get("method", "GET")
+    path = event.get("rawPath", "/")
+    stage = event.get("requestContext", {}).get("stage")
+    if stage and stage != "$default" and path.startswith(f"/{stage}/"):
+        path = path[len(stage) + 1:]
+    raw = event.get("body") or ""
+    if event.get("isBase64Encoded"):
+        raw = base64.b64decode(raw).decode("utf-8")
+    try:
+        body = json.loads(raw) if raw else {}
+    except json.JSONDecodeError:
+        return respond(400, {"error": "body is not JSON"})
+    who = (event.get("requestContext", {}).get("authorizer") or {}).get("lambda") or {}
+    query = event.get("queryStringParameters") or {}
+    for m, rx, fn in ROUTES:
+        mt = rx.match(path)
+        if mt and m == method:
+            try:
+                return respond(200, fn(who=who, body=body, query=query, **mt.groupdict()))
+            except HttpError as e:
+                return respond(e.status, {"error": str(e), **e.extra})
+            except NotFound as e:
+                return respond(404, {"error": f"not found: {e}"})
+            except Conflict as e:
+                return respond(409, {"error": str(e)})
+            except ValidationError as e:
+                return respond(400, {"error": "invalid input", "details": json.loads(e.json())[:20]})
+            except (ValueError, KeyError) as e:
+                return respond(400, {"error": str(e)})
+    return respond(404, {"error": f"no route {method} {path}"})
+
+
+def _event(eid: str, who: dict) -> dict:
+    """Load an event the caller may touch (404 rather than 403, so ids can't be probed)."""
+    meta = store().meta(eid)
+    if who.get("kind") == "sandbox" and who.get("event") == eid:
+        return meta
+    if who.get("kind") == "planner" and meta.get("owner") == who.get("principal") and not meta.get("sandbox"):
+        return meta
+    raise NotFound(f"event {eid}")
+
+
+def _public(meta: dict) -> dict:
+    return {k: v for k, v in meta.items() if k not in ("pk", "sk", "token_hash", "owner")}
+
+
+def _plan_public(p: dict) -> dict:
+    return {k: v for k, v in p.items() if k not in ("pk", "sk")}
+
+
+# ----------------------------------------------------------------------------------------------------------- events
+@route("POST", "/sandbox")
+def create_sandbox(who, body, query):
+    inst = generate(DEMO_SEED, GenConfig(guests=DEMO_GUESTS))
+    inst = inst.model_copy(update={"event_name": "Demo wedding: Sharma × Verma"})
+    meta = store().create_event("Demo wedding: Sharma × Verma", inst, sandbox=True)
+    token = store().create_sandbox_token(meta)
+    return {"token": token, "event_id": meta["id"], "expires_at": meta["expires_at"]}
+
+
+@route("GET", "/events")
+def list_events(who, body, query):
+    if who.get("kind") != "planner":
+        return {"events": [{"id": who["event"]}]} if who.get("event") else {"events": []}
+    return {"events": [{"id": e["id"], "name": e["name"], "created": e["created"]}
+                       for e in store().owned_events(who["principal"])]}
+
+
+@route("POST", "/events")
+def create_event(who, body, query):
+    if who.get("kind") != "planner":
+        raise HttpError(403, "log in to create events")
+    name = str(body.get("name") or "Wedding")[:120]
+    meta = store().create_event(name, Instance(event_name=name), owner=who["principal"])
+    return {"event": _public(meta)}
+
+
+@route("GET", "/events/{eid}")
+def get_event(who, body, query, eid):
+    meta = _event(eid, who)
+    inst = store().instance(meta)
+    runs = sorted(store().runs(eid), key=lambda r: r["created"], reverse=True)[:10]
+    return {"event": _public(meta), "instance": json.loads(inst.model_dump_json()),
+            "plans": [_plan_public(p) for p in store().plans(eid)], "runs": runs}
+
+
+@route("DELETE", "/events/{eid}")
+def delete_event(who, body, query, eid):
+    _event(eid, who)
+    return {"deleted": store().delete_event(eid)}
+
+
+@route("POST", "/events/{eid}/actions")
+def post_actions(who, body, query, eid):
+    meta = _event(eid, who)
+    acts = ActionList.model_validate({"actions": body.get("actions", [])}).actions
+    expected = int(body.get("expected_version", meta["instance_version"]))
+    inst = store().instance(meta)
+    new, issues = apply_actions(inst, acts)
+    if len(new.guests) > MAX_GUESTS:
+        raise HttpError(422, f"at most {MAX_GUESTS} guests per wedding")
+    errors = [i for i in issues if i.severity == "error"]
+    if errors and body.get("strict", True):
+        raise HttpError(422, "some actions could not be applied", issues=[i.model_dump() for i in issues])
+    meta = store().update_instance(eid, expected, new)
+    return {"instance_version": meta["instance_version"], "issues": [i.model_dump() for i in issues],
+            "instance_hash": instance_hash(new)}
+
+
+@route("POST", "/events/{eid}/uploads")
+def upload_url(who, body, query, eid):
+    meta = _event(eid, who)
+    name = re.sub(r"[^A-Za-z0-9._-]", "_", str(body.get("filename", "guests.csv")))[-80:]
+    if not name.lower().endswith((".csv", ".xlsx", ".xlsm")):
+        raise HttpError(400, "upload a .csv or .xlsx file")
+    key = f"{store().prefix(meta)}imports/{secrets.token_hex(4)}-{name}"
+    return {"key": key, "url": store().presign_put(key)}
+
+
+@route("POST", "/events/{eid}/import")
+def import_file(who, body, query, eid):
+    meta = _event(eid, who)
+    key = str(body["key"])
+    if not key.startswith(store().prefix(meta) + "imports/"):
+        raise HttpError(400, "not an upload for this event")
+    data = store().get_bytes(key)
+    if len(data) > 5_000_000:
+        raise HttpError(413, "sheet too large (5 MB max)")
+    res = import_sheet(data, body.get("filename") or key.rsplit("/", 1)[-1])
+    if len(res.guests) > MAX_GUESTS:
+        raise HttpError(422, f"at most {MAX_GUESTS} guests per wedding")
+    actions = ([AddGuests(guests=res.guests)] if res.guests else []) + list(res.actions)
+    return {"actions": [json.loads(a.model_dump_json()) for a in actions],
+            "questions": [q.model_dump() for q in res.questions],
+            "issues": [i.model_dump() for i in res.issues], "unparsed_notes": res.unparsed_notes,
+            "guests": len(res.guests)}
+
+
+# ------------------------------------------------------------------------------------------------------------- runs
+def _run_id() -> str:
+    return f"r-{int(time.time() * 1000):x}-{secrets.token_hex(3)}"
+
+
+def start_run(meta: dict, trigger: str, seeds: list[int], *, fresh: bool = False, mode: str = "propose",
+              plan: dict | None = None) -> dict:
+    eid = meta["id"]
+    run_id = _run_id()
+    ctx = {"event_id": eid, "run_id": run_id, "prefix": store().prefix(meta), "seeds": seeds, "params": {},
+           "trigger": trigger, "mode": mode}
+    if plan is not None:                              # reproduce: same instance, same anchor, same seeds
+        ctx["instance_key"] = plan["instance_key"]
+        ctx["reproduce_of"] = plan["version"]
+        if plan.get("anchor_key"):
+            ctx["anchor_key"] = plan["anchor_key"]
+    else:
+        ctx["instance_key"] = meta["instance_key"]
+        if meta["accepted"] and not fresh:
+            acc = store().plan(eid, meta["accepted"])
+            ctx["anchor_key"] = acc["key"]
+            ctx["anchor_version"] = acc["version"]
+            ctx["anchor_instance_key"] = acc["instance_key"]
+    store().put_run(eid, run_id, status="queued", trigger=trigger, seeds=seeds, mode=mode,
+                    anchor_version=ctx.get("anchor_version", 0))
+    r = sfn().start_execution(stateMachineArn=os.environ["STATE_MACHINE_ARN"], name=run_id, input=json.dumps(ctx))
+    store().update_run(eid, run_id, execution=r["executionArn"])
+    return {"run_id": run_id, "execution": r["executionArn"], "anchor_version": ctx.get("anchor_version", 0)}
+
+
+def _seeds(body) -> list[int]:
+    seeds = body.get("seeds") or DEFAULT_SEEDS
+    if not (isinstance(seeds, list) and 1 <= len(seeds) <= 4 and all(isinstance(s, int) and 1 <= s <= 99
+                                                                       for s in seeds)):
+        raise HttpError(400, "seeds: 1 to 4 integers between 1 and 99")
+    return sorted(set(seeds))
+
+
+@route("POST", "/events/{eid}/solve")
+def post_solve(who, body, query, eid):
+    meta = _event(eid, who)
+    trigger = str(body.get("trigger") or ("re-solve" if meta["accepted"] else "initial solve"))[:120]
+    return start_run(meta, trigger, _seeds(body), fresh=bool(body.get("fresh")))
+
+
+@route("GET", "/events/{eid}/runs/{run}")
+def get_run(who, body, query, eid, run):
+    _event(eid, who)
+    return {"run": store().run(eid, run)}
+
+
+@route("GET", "/events/{eid}/runs/{run}/events")
+def get_run_events(who, body, query, eid, run):
+    meta = _event(eid, who)
+    key = f"{store().prefix(meta)}runs/{run}/events.jsonl"
+    text = store().get_bytes(key).decode("utf-8")
+    return {"events": [json.loads(line) for line in text.splitlines() if line]}
+
+
+@route("GET", "/events/{eid}/runs/{run}/diagnosis")
+def get_diagnosis(who, body, query, eid, run):
+    meta = _event(eid, who)
+    return {"diagnosis": store().get_json(f"{store().prefix(meta)}runs/{run}/diagnosis.json")}
+
+
+# ------------------------------------------------------------------------------------------------------------ plans
+@route("GET", "/events/{eid}/plans")
+def list_plans(who, body, query, eid):
+    _event(eid, who)
+    return {"plans": [_plan_public(p) for p in store().plans(eid)]}
+
+
+@route("GET", "/events/{eid}/plans/{v}")
+def get_plan(who, body, query, eid, v):
+    _event(eid, who)
+    p = store().plan(eid, int(v))
+    out = {"plan": _plan_public(p), "doc": store().plan_doc(p)}
+    if query.get("with_instance"):                 # the exact (canonical) wedding this plan was solved for
+        out["instance"] = store().get_json(p["instance_key"])
+    return out
+
+
+@route("POST", "/events/{eid}/plans/{v}/accept")
+def accept_plan(who, body, query, eid, v):
+    _event(eid, who)
+    store().accept(eid, int(v))
+    return {"accepted": int(v)}
+
+
+@route("POST", "/events/{eid}/plans/{v}/reject")
+def reject_plan(who, body, query, eid, v):
+    _event(eid, who)
+    store().reject(eid, int(v))
+    return {"rejected": int(v)}
+
+
+@route("POST", "/events/{eid}/plans/{v}/rollback")
+def rollback_plan(who, body, query, eid, v):
+    meta = _event(eid, who)
+    st = store()
+    old = st.plan(eid, int(v))
+    d = None
+    if meta["accepted"]:
+        cur = st.plan(eid, meta["accepted"])
+        d = diff(st.instance(meta, cur["instance_key"]), Plan.model_validate(st.plan_doc(cur)),
+                 st.instance(meta, old["instance_key"]), Plan.model_validate(st.plan_doc(old)))
+    n = st.rollback(eid, int(v), d.model_dump() if d else None)
+    return {"accepted": n, "diff": d.summary if d else ""}
+
+
+@route("POST", "/events/{eid}/plans/{v}/reproduce")
+def reproduce_plan(who, body, query, eid, v):
+    meta = _event(eid, who)
+    p = store().plan(eid, int(v))
+    doc = store().plan_doc(p)
+    seeds = doc.get("manifest", {}).get("params", {}).get("portfolio_seeds") or DEFAULT_SEEDS
+    return start_run(meta, f"reproduce v{v}", seeds, mode="reproduce", plan=p)
+
+
+@route("GET", "/events/{eid}/why/{guest}")
+def why(who, body, query, eid, guest):
+    meta = _event(eid, who)
+    st = store()
+    v = int(query.get("version") or meta["accepted"] or meta["latest_proposal"] or 0)
+    if not v:
+        raise HttpError(404, "no plan yet")
+    p = st.plan(eid, v)
+    inst = st.instance(meta, p["instance_key"])
+    plan = Plan.model_validate(st.plan_doc(p))
+    if query.get("not"):
+        return {"version": v, "why_not": why_not(inst, plan, guest, query["not"]).model_dump()}
+    return {"version": v, "why_here": why_here(inst, plan, guest).model_dump()}
+
+
+@route("POST", "/warm")
+def warm(who, body, query):
+    global _lambda
+    _lambda = _lambda or boto3.client("lambda")
+    fn = os.environ.get("SOLVER_FUNCTION")
+    if fn:
+        _lambda.invoke(FunctionName=fn, InvocationType="Event", Payload=json.dumps({"step": "ping"}).encode())
+    return {"warming": bool(fn)}

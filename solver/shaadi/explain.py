@@ -220,7 +220,7 @@ def why_not(inst: Instance, plan: Plan, guest: str, target: str, prep: Prepared 
         if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
             break
         after_assign = sub.assignment_of(sv.boolean_value)
-        sub.m.Add(sub.stage_exprs[name] >= int(sv.objective_value))
+        sub.m.Add(sub.stage_exprs[name] >= round(sv.objective_value))
     if after_assign is None:
         out.hard_reasons = [f"{target} has no room for {names[guest]}'s group without breaking a rule for the "
                             f"guests already there (capacity or keep-apart)."]

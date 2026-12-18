@@ -1,0 +1,336 @@
+"""AWS handlers against moto: storage and plan lifecycle, the HTTP API, auth, the WebSocket poster, and the whole
+Step Functions pipeline run step by step in-process."""
+import json
+import time
+
+import boto3
+import jwt
+import pytest
+from conftest import make_instance
+from cryptography.hazmat.primitives.asymmetric import rsa
+from moto import mock_aws
+
+from shaadi.events import EventLog
+from shaadi.generator import GenConfig, generate
+from shaadi.portfolio import run_portfolio
+from shaadi.solve import SolverParams
+
+FAST = {"budget_warmth": 2, "budget_social": 2, "budget_rest": 1, "budget_moves": 2, "lns_iters_social": 20,
+        "lns_iters_rest": 5, "lns_iters_moves": 10}
+
+
+@pytest.fixture
+def aws(monkeypatch):
+    monkeypatch.setenv("AWS_DEFAULT_REGION", "ap-south-1")
+    monkeypatch.setenv("AWS_REGION", "ap-south-1")
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", "testing")
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", "testing")
+    monkeypatch.setenv("TABLE_NAME", "t")
+    monkeypatch.setenv("BUCKET_NAME", "shaadi-test-bucket")
+    monkeypatch.delenv("WS_ENDPOINT", raising=False)
+    with mock_aws():
+        ddb = boto3.resource("dynamodb", region_name="ap-south-1")
+        ddb.create_table(TableName="t", KeySchema=[{"AttributeName": "pk", "KeyType": "HASH"},
+                                                   {"AttributeName": "sk", "KeyType": "RANGE"}],
+                         AttributeDefinitions=[{"AttributeName": "pk", "AttributeType": "S"},
+                                               {"AttributeName": "sk", "AttributeType": "S"}],
+                         BillingMode="PAY_PER_REQUEST")
+        boto3.client("s3", region_name="ap-south-1").create_bucket(
+            Bucket="shaadi-test-bucket", CreateBucketConfiguration={"LocationConstraint": "ap-south-1"})
+        sf = boto3.client("stepfunctions", region_name="ap-south-1")
+        arn = sf.create_state_machine(name="m", definition=json.dumps({"StartAt": "x", "States": {
+            "x": {"Type": "Pass", "End": True}}}), roleArn="arn:aws:iam::123456789012:role/r")["stateMachineArn"]
+        monkeypatch.setenv("STATE_MACHINE_ARN", arn)
+        from shaadi_aws import api, auth, steps, wsconnect
+        for mod in (api, auth, steps, wsconnect):
+            monkeypatch.setattr(mod, "_store", None)
+        monkeypatch.setattr(api, "_sfn", None)
+        from shaadi_aws.store import Store
+        yield Store()
+
+
+def call(method, path, body=None, who=None, query=None):
+    from shaadi_aws.api import handler
+    ev = {"requestContext": {"http": {"method": method}, "stage": "$default",
+                             "authorizer": {"lambda": who} if who else None},
+          "rawPath": path, "body": json.dumps(body) if body is not None else None, "queryStringParameters": query}
+    r = handler(ev)
+    return r["statusCode"], json.loads(r["body"])
+
+
+def sandbox():
+    code, out = call("POST", "/sandbox")
+    assert code == 200
+    from shaadi_aws.auth import authorizer
+    a = authorizer({"headers": {"Authorization": f"Bearer {out['token']}"}})
+    assert a["isAuthorized"]
+    return out["event_id"], a["context"]
+
+
+# ------------------------------------------------------------------------------------------------------ storage
+def test_plan_lifecycle_in_dynamodb_matches_planbook(aws):
+    st = aws
+    meta = st.create_event("W", make_instance([{"id": "a", "name": "A"}], [{"id": "T", "capacity": 2}]))
+    eid = meta["id"]
+    v1 = st.propose(eid, {"plan_hash": "h1", "instance_key": meta["instance_key"]}, {"assignment": {"a": "T"}}, None)
+    st.accept(eid, v1)
+    from shaadi_aws.store import Conflict
+    with pytest.raises(Conflict, match="stale"):
+        st.propose(eid, {"plan_hash": "h2"}, {"assignment": {}}, anchor_hash="not-h1")
+    v2 = st.propose(eid, {"plan_hash": "h2"}, {"assignment": {}}, anchor_hash="h1")
+    v3 = st.propose(eid, {"plan_hash": "h3"}, {"assignment": {}}, anchor_hash="h1")
+    assert st.plan(eid, v2)["status"] == "superseded"
+    with pytest.raises(Conflict):
+        st.accept(eid, v2)
+    st.reject(eid, v3)
+    assert st.meta(eid)["accepted"] == v1 and st.meta(eid)["latest_proposal"] == 0
+    v4 = st.propose(eid, {"plan_hash": "h4"}, {"assignment": {}}, anchor_hash="h1")
+    st.accept(eid, v4)
+    assert st.plan(eid, v1)["status"] == "superseded"
+    v5 = st.rollback(eid, v1)
+    assert st.meta(eid)["accepted"] == v5 and st.plan(eid, v5)["trigger"] == f"rollback to v{v1}"
+    assert st.plan(eid, v4)["status"] == "superseded"
+    assert st.plan_doc(st.plan(eid, v5))["assignment"] == {"a": "T"}
+
+
+def test_optimistic_lock_on_instance_edits(aws):
+    st = aws
+    meta = st.create_event("W", make_instance([{"id": "a", "name": "A"}], [{"id": "T", "capacity": 2}]))
+    inst = st.instance(meta)
+    st.update_instance(meta["id"], 1, inst)
+    from shaadi_aws.store import Conflict
+    with pytest.raises(Conflict):
+        st.update_instance(meta["id"], 1, inst)
+
+
+# ---------------------------------------------------------------------------------------------------------- API
+def test_sandbox_edit_and_isolation(aws):
+    eid, who = sandbox()
+    code, ev = call("GET", f"/events/{eid}", who=who)
+    assert code == 200 and len(ev["instance"]["guests"]) == 150
+    assert "token_hash" not in ev["event"] and "owner" not in ev["event"]
+    g = ev["instance"]["guests"][0]["id"]
+    code, out = call("POST", f"/events/{eid}/actions",
+                     {"actions": [{"type": "set_rsvp", "guests": [g], "rsvp": "declined"}], "expected_version": 1},
+                     who=who)
+    assert code == 200 and out["instance_version"] == 2
+    code, _ = call("POST", f"/events/{eid}/actions",
+                   {"actions": [{"type": "set_rsvp", "guests": [g], "rsvp": "confirmed"}], "expected_version": 1},
+                   who=who)
+    assert code == 409                                      # stale edit refused
+    other, who2 = sandbox()
+    assert call("GET", f"/events/{eid}", who=who2)[0] == 404   # another sandbox can't see it
+    assert call("GET", f"/events/{eid}", who={"kind": "planner", "principal": "x"})[0] == 404
+
+
+def test_bad_actions_and_guest_cap(aws):
+    eid, who = sandbox()
+    code, out = call("POST", f"/events/{eid}/actions", {"actions": [{"type": "nope"}]}, who=who)
+    assert code == 400
+    many = [{"id": f"x{i}", "name": f"X {i}"} for i in range(1400)]
+    code, out = call("POST", f"/events/{eid}/actions", {"actions": [{"type": "add_guests", "guests": many}]}, who=who)
+    assert code == 422 and "1500" in out["error"]
+
+
+def test_import_sheet_returns_proposed_actions(aws):
+    eid, who = sandbox()
+    code, up = call("POST", f"/events/{eid}/uploads", {"filename": "guests.csv"}, who=who)
+    assert code == 200 and up["url"].startswith("https://")
+    csv = "Name,Age,Notes\nKamla Sharma,84,#wheelchair\nRohan Sharma,26,@with:Kamla Sharma\n"
+    aws.put_text(up["key"], csv, "text/csv")
+    code, out = call("POST", f"/events/{eid}/import", {"key": up["key"], "filename": "guests.csv"}, who=who)
+    assert code == 200 and out["guests"] == 2
+    assert out["actions"][0]["type"] == "add_guests"
+    code, _ = call("POST", f"/events/{eid}/import", {"key": "events/other/imports/x.csv"}, who=who)
+    assert code == 400
+
+
+def test_planner_events_and_delete(aws):
+    me = {"kind": "planner", "principal": "sub-1"}
+    code, out = call("POST", "/events", {"name": "Riya weds Aman"}, who=me)
+    assert code == 200
+    eid = out["event"]["id"]
+    assert [e["id"] for e in call("GET", "/events", who=me)[1]["events"]] == [eid]
+    assert call("GET", f"/events/{eid}", who={"kind": "planner", "principal": "sub-2"})[0] == 404
+    assert call("DELETE", f"/events/{eid}", who=me)[0] == 200
+    assert call("GET", f"/events/{eid}", who=me)[0] == 404
+    assert call("GET", "/events", who=me)[1]["events"] == []
+    assert call("POST", "/events", {"name": "x"}, who={"kind": "sandbox", "event": "e"})[0] == 403
+
+
+def test_solve_starts_an_execution(aws):
+    eid, who = sandbox()
+    code, out = call("POST", f"/events/{eid}/solve", {"seeds": [1, 2]}, who=who)
+    assert code == 200 and out["run_id"].startswith("r-")
+    run = call("GET", f"/events/{eid}/runs/{out['run_id']}", who=who)[1]["run"]
+    assert run["status"] == "queued" and run["seeds"] == [1, 2] and run["execution"]
+    assert call("POST", f"/events/{eid}/solve", {"seeds": [1, 2, 3, 4, 5]}, who=who)[0] == 400
+
+
+# --------------------------------------------------------------------------------------------------------- auth
+def test_cognito_tokens_are_verified():
+    from shaadi_aws.auth import verify_cognito
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+
+    class FakeJwks:
+        def get_signing_key_from_jwt(self, token):
+            return type("K", (), {"key": key.public_key()})()
+
+    iss = "https://cognito-idp.ap-south-1.amazonaws.com/pool"
+    good = jwt.encode({"sub": "u1", "iss": iss, "exp": int(time.time()) + 60, "token_use": "id", "aud": "client"},
+                      key, algorithm="RS256")
+    kw = {"jwk_client": FakeJwks(), "pool_id": "pool", "client_id": "client", "region": "ap-south-1"}
+    assert verify_cognito(good, **kw)["sub"] == "u1"
+    wrong_aud = jwt.encode({"sub": "u1", "iss": iss, "exp": int(time.time()) + 60, "token_use": "id", "aud": "x"},
+                           key, algorithm="RS256")
+    assert verify_cognito(wrong_aud, **kw) is None
+    expired = jwt.encode({"sub": "u1", "iss": iss, "exp": int(time.time()) - 1, "token_use": "id", "aud": "client"},
+                         key, algorithm="RS256")
+    assert verify_cognito(expired, **kw) is None
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    forged = jwt.encode({"sub": "u1", "iss": iss, "exp": int(time.time()) + 60, "token_use": "id", "aud": "client"},
+                        other, algorithm="RS256")
+    assert verify_cognito(forged, **kw) is None
+
+
+def test_bad_or_expired_sandbox_token_is_refused(aws):
+    from shaadi_aws.auth import authorizer
+    assert authorizer({"headers": {"authorization": "Bearer sbx_nope"}}) == {"isAuthorized": False}
+    assert authorizer({"headers": {}}) == {"isAuthorized": False}
+    eid, who = sandbox()
+    aws.t.update_item(Key={"pk": f"EVENT#{eid}", "sk": "META"}, UpdateExpression="SET expires_at = :e",
+                      ExpressionAttributeValues={":e": int(time.time()) - 1})
+    assert call("GET", f"/events/{eid}", who=who)[0] == 404
+
+
+def test_websocket_connect_checks_the_token(aws):
+    from shaadi_aws.wsconnect import handler
+    eid, who = sandbox()
+    tok = aws.t.get_item(Key={"pk": f"EVENT#{eid}", "sk": "META"})["Item"]["token_hash"]
+    assert tok
+    ev = lambda route, q=None: {"requestContext": {"routeKey": route, "connectionId": "c1"},
+                                "queryStringParameters": q}
+    assert handler(ev("$connect", {"event": eid, "token": "sbx_wrong"}))["statusCode"] == 401
+    code, out = call("POST", "/sandbox")
+    assert handler(ev("$connect", {"event": eid, "token": out["token"]}))["statusCode"] == 403   # other sandbox
+
+
+# ------------------------------------------------------------------------------------------------- WebSocket poster
+def test_poster_batches_and_drops_gone_connections():
+    from shaadi_aws.ws import WsPoster
+
+    class Gone(Exception):
+        pass
+
+    class Client:
+        exceptions = type("E", (), {"GoneException": Gone})
+        def __init__(self):
+            self.sent = []
+        def post_to_connection(self, ConnectionId, Data):
+            if ConnectionId == "dead":
+                raise Gone()
+            self.sent.append((ConnectionId, json.loads(Data)))
+
+    c, gone = Client(), []
+    p = WsPoster("x", ["live", "dead"], "r1", "e1", on_gone=gone.append, client=c, batch_s=0.05)
+    log = EventLog("r1", sinks=[p], source="seed-1")
+    for i in range(100):
+        log.emit("MOVE", "x", f"m{i}")
+    p.send({"type": "run.done"})
+    p.close()
+    events = [e for _, m in c.sent if m["type"] == "events" for e in m["events"]]
+    assert [e["message"] for e in events] == [f"m{i}" for i in range(100)]          # all, in order
+    assert all(len(m.get("events", [])) <= 40 for _, m in c.sent)
+    assert c.sent[-1][1]["type"] == "run.done"
+    assert gone == ["dead"] and all(cid == "live" for cid, _ in c.sent)
+
+
+# ------------------------------------------------------------------------------------------------------ pipeline
+def run_pipeline(st, eid, seeds=(1, 2), params=None, trigger="initial solve"):
+    """Drive the steps exactly as the state machine does."""
+    from shaadi_aws import api
+    from shaadi_aws.steps import handler as step
+    meta = st.meta(eid)
+    started = {}
+    orig = api.sfn
+    api._sfn = type("S", (), {"start_execution": lambda self, **kw: started.update(kw) or {"executionArn": "arn"}})()
+    try:
+        out = api.start_run(meta, trigger, list(seeds))
+    finally:
+        api._sfn = None
+    ctx = json.loads(started["input"])
+    ctx["params"] = params or FAST
+    ctx = step({"step": "prepare", "ctx": ctx})
+    if ctx["ok"]:
+        seeds_out = [step({"step": "seed", "item": {"ctx": ctx, "seed": s}}) for s in ctx["seeds"]]
+        ctx["results"] = [seeds_out, step({"step": "greedy", "ctx": ctx})]
+        ctx = step({"step": "pick", "ctx": ctx})
+        ctx = step({"step": "persist" if ctx["feasible"] else "diagnose", "ctx": ctx})
+    else:
+        ctx = step({"step": "diagnose", "ctx": ctx})
+    done = step({"step": "notify", "ctx": ctx})
+    return out["run_id"], ctx, done
+
+
+def test_pipeline_proposes_the_same_plan_as_a_local_run(aws):
+    st = aws
+    inst = generate(5, GenConfig(guests=60))
+    eid = st.create_event("W", inst, sandbox=True)["id"]
+    run_id, ctx, done = run_pipeline(st, eid)
+    assert done["status"] == "proposed" and done["version"] == 1
+    local = run_portfolio(inst, seeds=[1, 2], base=SolverParams(**FAST))
+    assert st.plan(eid, 1)["plan_hash"] == local.best.manifest.plan_hash
+    run = st.run(eid, run_id)
+    assert run["status"] == "proposed" and run["events"] > 10
+    log = st.get_bytes(run["log_key"]).decode().splitlines()
+    sources = {json.loads(line)["source"] for line in log}
+    assert {"prepare", "seed-1", "seed-2", "greedy", "pick", "persist"} <= sources
+    assert any(json.loads(line)["phase"] == "AWS" for line in log)
+    prefix = st.prefix(st.meta(eid))
+    assert f"{prefix}runs/{run_id}/manifest.json" in st.list_keys(prefix)
+
+
+def test_pipeline_resolve_accept_and_reproduce(aws):
+    st = aws
+    inst = generate(6, GenConfig(guests=60))
+    eid = st.create_event("W", inst, sandbox=True)["id"]
+    run_pipeline(st, eid)
+    st.accept(eid, 1)
+    late = sorted(g.id for g in inst.guests if g.rsvp == "declined")[:3]
+    from shaadi.actions import SetRsvp, apply_actions
+    st.update_instance(eid, 1, apply_actions(inst, [SetRsvp(guests=late, rsvp="confirmed")])[0])
+    _, ctx, done = run_pipeline(st, eid, trigger="3 late RSVPs")
+    assert done["status"] == "proposed" and done["version"] == 2
+    p2 = st.plan(eid, 2)
+    assert p2["anchor_hash"] == st.plan(eid, 1)["plan_hash"] and "3 newly seated" in p2["diff_summary"]
+    # reproduce v2: same instance, same anchor, same seeds -> same hash
+    from shaadi_aws import api
+    from shaadi_aws.steps import handler as step
+    started = {}
+    api._sfn = type("S", (), {"start_execution": lambda self, **kw: started.update(kw) or {"executionArn": "a"}})()
+    try:
+        api.reproduce_plan({"kind": "sandbox", "event": eid}, {}, {}, eid, "2")
+    finally:
+        api._sfn = None
+    rctx = json.loads(started["input"])
+    rctx["params"] = FAST
+    rctx = step({"step": "prepare", "ctx": rctx})
+    rctx["results"] = [[step({"step": "seed", "item": {"ctx": rctx, "seed": s}}) for s in rctx["seeds"]],
+                       step({"step": "greedy", "ctx": rctx})]
+    rctx = step({"step": "pick", "ctx": rctx})
+    out = step({"step": "persist", "ctx": rctx})
+    assert out["final"] == {"status": "reproduced", "match": True}
+
+
+def test_pipeline_diagnoses_an_impossible_wedding(aws):
+    st = aws
+    inst = make_instance(
+        [{"id": "a", "name": "Bua"}, {"id": "b", "name": "Mausi"}, {"id": "c", "name": "Chachi"}],
+        [{"id": "T1", "capacity": 4, "indoor": True}, {"id": "T2", "capacity": 4, "indoor": True}],
+        relations=[{"a": "a", "b": "b", "kind": "keep_apart"}, {"a": "b", "b": "c", "kind": "keep_apart"},
+                   {"a": "a", "b": "c", "kind": "keep_apart"}])
+    eid = st.create_event("W", inst, sandbox=True)["id"]
+    run_id, ctx, done = run_pipeline(st, eid)
+    assert done["status"] == "no_plan" and "Add 1 table." in done["message"]
+    assert st.run(eid, run_id)["status"] == "no_plan"
+    assert st.meta(eid)["next_plan"] == 1                                 # nothing proposed
