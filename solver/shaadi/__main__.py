@@ -2,6 +2,10 @@
 
   python -m shaadi gen --seed 7 --guests 400 -o wedding.json
   python -m shaadi prep wedding.json --events runs/prep.jsonl
+  python -m shaadi solve wedding.json -o plan.json --events runs/solve.jsonl
+  python -m shaadi solve changed.json -o plan2.json --anchor plan.json --anchor-instance wedding.json
+  python -m shaadi diagnose wedding.json
+  python -m shaadi why wedding.json plan.json g0042 [--not Z07]
   python -m shaadi verify wedding.json plan.json
 """
 from __future__ import annotations
@@ -12,6 +16,9 @@ import sys
 from pathlib import Path
 
 from .canonical import instance_hash
+from .diagnose import diagnose
+from .explain import why_here, why_not
+from .plans import diff
 from .events import EventLog, JsonlSink
 from .generator import GenConfig, generate
 from .model import Instance, Plan
@@ -38,6 +45,16 @@ def main(argv: list[str] | None = None) -> int:
     so.add_argument("--events", help="write the decision log to this JSONL file")
     so.add_argument("--seeds", default="1", help="comma-separated seeds, e.g. 1,2,3")
     so.add_argument("--processes", type=int, default=0, help="run seeds in parallel processes")
+    so.add_argument("--anchor", help="last accepted plan: re-solve with the fewest moves")
+    so.add_argument("--anchor-instance", help="the instance the anchor plan was made for (for the diff)")
+    d = sub.add_parser("diagnose", help="explain why no plan exists (minimal conflict set + fixes)")
+    d.add_argument("instance")
+    d.add_argument("--events", help="write diagnosis events to this JSONL file")
+    w = sub.add_parser("why", help="why is a guest seated where they are (or why not elsewhere)")
+    w.add_argument("instance")
+    w.add_argument("plan")
+    w.add_argument("guest")
+    w.add_argument("--not", dest="target", help="explain why the guest is not at this zone")
     v = sub.add_parser("verify", help="check a plan against an instance")
     v.add_argument("instance")
     v.add_argument("plan")
@@ -67,18 +84,49 @@ def main(argv: list[str] | None = None) -> int:
         sink = JsonlSink(a.events) if a.events else None
         log = EventLog(run_id=f"solve-{instance_hash(inst)[:12]}", sinks=[sink] if sink else [])
         seeds = [int(x) for x in a.seeds.split(",") if x.strip()]
-        res = run_portfolio(inst, seeds=seeds, log=log, processes=a.processes)
+        anchor = Plan.model_validate(json.loads(Path(a.anchor).read_text(encoding="utf-8"))) if a.anchor else None
+        res = run_portfolio(inst, seeds=seeds, log=log, processes=a.processes, anchor=anchor)
         best = res.best
+        if best.status not in ("optimal", "feasible"):
+            dg = diagnose(inst, log)
+            print(dg.message)
+            if a.events:
+                print(f"{len(log.events)} events in {a.events}")
+            return 2
         Path(a.out).write_text(json.dumps({"assignment": best.assignment, "objective": best.objective,
                                            "status": best.status, "winner": res.winner,
                                            "manifest": best.manifest.model_dump() if best.manifest else None,
                                            "candidates": [c.model_dump() for c in res.candidates]},
                                           indent=1, ensure_ascii=False), encoding="utf-8")
         print(f"{best.status}, winner {res.winner or '-'}, objective {list(best.objective.values())}")
+        if anchor is not None:
+            old = (Instance.model_validate_json(Path(a.anchor_instance).read_text(encoding="utf-8"))
+                   if a.anchor_instance else inst)
+            print(diff(old, anchor, inst, best.plan).summary)
         print(f"plan {a.out}" + (f", {len(log.events)} events in {a.events}" if a.events else ""))
         return 0 if best.status in ("optimal", "feasible") else 2
 
+    if a.cmd == "diagnose":
+        sink = JsonlSink(a.events) if a.events else None
+        log = EventLog(run_id=f"diag-{instance_hash(inst)[:12]}", sinks=[sink] if sink else [])
+        dg = diagnose(inst, log)
+        print(dg.message)
+        for c in dg.conflicts:
+            print(f"  - {c.text}  Fix: {c.fix}")
+        return 0 if dg.status == "feasible" else 2
+
     plan = Plan.model_validate(json.loads(Path(a.plan).read_text(encoding="utf-8")))
+    if a.cmd == "why":
+        if a.target:
+            wn = why_not(inst, plan, a.guest, a.target)
+            print(wn.summary)
+            return 0
+        wh = why_here(inst, plan, a.guest)
+        print(wh.summary)
+        for r in wh.reasons:
+            pts = f" [{r.points:+d}]" if r.points else ""
+            print(f"  {r.term:8} {r.text}{pts}" + (f"  ({r.source})" if r.source else ""))
+        return 0
     rep = verify(inst, plan)
     print(json.dumps({"ok": rep.ok, "objective": rep.objective, "violations": [x.model_dump() for x in rep.violations],
                       "improvements": len(rep.improvements)}, indent=1, ensure_ascii=False))

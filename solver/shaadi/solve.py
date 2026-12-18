@@ -6,6 +6,10 @@ Stages, each locked before the next (same order as the verifier's objective vect
   2. social   maximise preferences + household pairs seated together
   3. rest     minimise (lonely guests, comfort penalties, under-filled zones), exactly weighted
 
+Re-solve (an anchor plan is given: late RSVPs, cancellations, heater failure):
+  tier1 -> moves (fewest anchored guests moved) -> warmth -> social -> rest
+so a change re-warms the most vulnerable first, then disturbs as few seated guests as possible.
+
 Determinism: one search worker, a fixed seed, and deterministic-time budgets (never wall-clock budgets) for every
 decision. A wall-clock limit exists only as a safety stop; if it triggers, the result is marked not reproducible.
 """
@@ -31,6 +35,9 @@ from .preprocess import Issue, Prepared, prepare
 from .rules import comfort_penalty, min_fill_half_seats
 from .verify import verify
 
+STAGES = ("warmth", "social", "rest")
+RESOLVE_STAGES = ("tier1", "moves", "warmth", "social", "rest")
+
 Status = Literal["optimal", "feasible", "infeasible", "unknown", "invalid_input"]
 _STATUS = {cp_model.OPTIMAL: "optimal", cp_model.FEASIBLE: "feasible", cp_model.INFEASIBLE: "infeasible",
            cp_model.UNKNOWN: "unknown", cp_model.MODEL_INVALID: "invalid_input"}
@@ -44,6 +51,8 @@ class SolverParams(BaseModel):
     lns_iters_warmth: int = Field(40, ge=0, description="Only used if warmth isn't proven optimal.")
     lns_iters_social: int = Field(300, ge=0, description="Neighbourhood re-solves (a count, not a time).")
     lns_iters_rest: int = Field(150, ge=0)
+    budget_moves: float = Field(5.0, gt=0, description="Re-solve only: whole-model search for fewest moves.")
+    lns_iters_moves: int = Field(150, ge=0)
     lns_zones: int | None = Field(None, ge=2, description="Zones freed per neighbourhood at the start. None = 3 below 400 blocks, else 4 (measured: 3 is faster at 400 guests for -0.2% social; at 1,000 it costs 11%).")
     lns_step_budget: float = Field(0.2, gt=0)
     lns_patience: int = Field(60, ge=1, description="Stop a stage after this many failed neighbourhoods in a row.")
@@ -73,6 +82,7 @@ class Manifest(BaseModel):
     ortools_version: str = ortools.__version__
     package_version: str = __version__
     reproducible: bool = True
+    anchor_hash: str | None = None          # plan_hash of the plan a re-solve was anchored on
 
 
 class SolveResult(BaseModel):
@@ -100,8 +110,9 @@ def _expr(e):
 class SeatingModel:
     """Builds the CP-SAT model from a prepared instance."""
 
-    def __init__(self, prep: Prepared):
+    def __init__(self, prep: Prepared, anchor: dict[str, str] | None = None):
         self.prep = prep
+        self.anchor = anchor
         inst, s = prep.instance, prep.instance.settings
         self.s = s
         self.m = m = cp_model.CpModel()
@@ -268,6 +279,26 @@ class SeatingModel:
             "social": self.social_expr,
             "rest": -(l1 * self.lonely_expr + l2 * self.comfort_expr + self.tidy_expr),
         }.items()}
+        self.stages: tuple[str, ...] = STAGES
+
+        # --- re-solve: moves away from the anchor plan ------------------------------------------------------------
+        if anchor is not None:
+            self.move_cost: dict[tuple[int, str], int] = {}
+            for (ci, z) in self.x:
+                self.move_cost[ci, z] = sum(1 for g in self.cores[ci].members if g in anchor and anchor[g] != z)
+            move_terms = [cst * self.x[k] for k, cst in sorted(self.move_cost.items()) if cst]
+            self.moves_expr = sum(move_terms) if move_terms else 0
+            self.stage_exprs["tier1"] = _expr(self.warm_expr[0])
+            self.stage_exprs["moves"] = _expr(-self.moves_expr)
+            self.stages = RESOLVE_STAGES
+
+    def anchor_hint(self) -> dict[int, str]:
+        """Each block's cheapest zone relative to the anchor (ties: zone id). A hint only; may break capacity."""
+        out = {}
+        for ci, d in enumerate(self.dom):
+            if d:
+                out[ci] = min(d, key=lambda z: (self.move_cost[ci, z], z))
+        return out
 
     # ------------------------------------------------------------------------------------------------------------
     def assignment_of(self, value) -> dict[int, str]:
@@ -375,7 +406,6 @@ def _neighbourhood(sm: SeatingModel, current: dict[int, str], rng: random.Random
     return sorted(chosen)
 
 
-STAGES = ("warmth", "social", "rest")
 
 
 def _subset(prep: Prepared, core_ids: set[str], zone_ids: set[str]) -> Prepared:
@@ -411,8 +441,9 @@ def _lns(sm: SeatingModel, name: str, current: dict[int, str], iters: int, param
     """Deterministic Large Neighbourhood Search on small sub-models: free a few zones, re-solve just those exactly,
     keep strict improvements of this stage without letting earlier stages drop. An iteration count (never time),
     a seeded RNG and single-worker sub-solves make it repeatable."""
-    rng = random.Random(params.seed * 7919 + STAGES.index(name) + 1)
-    earlier = STAGES[: STAGES.index(name)]
+    order = sm.stages
+    rng = random.Random(params.seed * 7919 + order.index(name) + 1)
+    earlier = order[: order.index(name)]
     base_k = params.lns_zones or (3 if len(sm.cores) < 400 else 4)
     k = min(base_k, len(sm.zones))
     fails = accepted = streak = 0
@@ -423,7 +454,7 @@ def _lns(sm: SeatingModel, name: str, current: dict[int, str], iters: int, param
         free = sorted(ci for ci, z in current.items() if z in free_zones)
         improved = False
         if free:
-            sub = SeatingModel(_subset(sm.prep, {sm.cores[ci].id for ci in free}, free_zones))
+            sub = SeatingModel(_subset(sm.prep, {sm.cores[ci].id for ci in free}, free_zones), sm.anchor)
             cur = {sub.cidx[sm.cores[ci].id]: current[ci] for ci in free}
             vals = _evaluate(sub, cur)
             if vals is not None:
@@ -464,7 +495,8 @@ def _lns(sm: SeatingModel, name: str, current: dict[int, str], iters: int, param
 
 
 def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | None = None,
-          prep: Prepared | None = None) -> SolveResult:
+          prep: Prepared | None = None, anchor: Plan | None = None) -> SolveResult:
+    """Solve from scratch, or (with `anchor`, the last accepted plan) re-solve with the fewest moves."""
     params = params or SolverParams()
     prep = prep or prepare(inst, log)
     ih = instance_hash(prep.instance)
@@ -477,13 +509,18 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
         return SolveResult(status="optimal", issues=prep.issues, manifest=manifest,
                            objective=verify(prep.instance, Plan(), check_local=False).objective)
 
-    sm = SeatingModel(prep)
+    amap = None
+    if anchor is not None:
+        amap = {g: z for g, z in anchor.assignment.items() if g in prep.core_of}
+        manifest.anchor_hash = plan_hash(anchor.assignment)
+    sm = SeatingModel(prep, amap)
     ev = log if params.events else None
     stages: list[StageStat] = []
     prev: dict[int, str] | None = None
     final_values: dict[str, int] = {}
     reproducible = True
-    budgets = {"warmth": params.budget_warmth, "social": params.budget_social, "rest": params.budget_rest}
+    budgets = {"warmth": params.budget_warmth, "social": params.budget_social, "rest": params.budget_rest,
+               "tier1": params.budget_warmth, "moves": params.budget_moves}
     status: Status = "optimal"
 
     # Deterministic greedy start: a hint for the warmth stage, and a floor. The solver never returns warmth worse
@@ -496,11 +533,13 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
         if gv is not None:
             start = (cand, gv)
 
-    for name in ("warmth", "social", "rest"):
+    first = sm.stages[0]
+    for name in sm.stages:
         expr = sm.stage_exprs[name]
         sm.m.Maximize(expr)
         sm.m.ClearHints()
-        hint = prev if prev is not None else (start[0] if start else None)
+        hint = prev if prev is not None else (sm.anchor_hint() if amap is not None else
+                                              (start[0] if start else None))
         if hint is not None:
             for (ci, z), v in sm.x.items():
                 sm.m.AddHint(v, 1 if hint.get(ci) == z else 0)
@@ -516,15 +555,15 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
         stat = StageStat(name=name, status=_STATUS.get(st, "unknown"), deterministic_time=sv.deterministic_time,
                          wall_time=round(wall, 3), solutions=cb.count)
         found = st in (cp_model.OPTIMAL, cp_model.FEASIBLE)
-        if name == "warmth" and start is not None and (
-                not found or int(sv.objective_value) < start[1]["warmth"]):
+        if name == first and start is not None and (
+                not found or int(sv.objective_value) < start[1][name]):
             # The whole-model search did worse than greedy within budget: start from greedy and let LNS improve it.
             prev, final_values = dict(start[0]), start[1]["_terms"]
             st = cp_model.FEASIBLE
             stat.status = "feasible"
             stat.from_greedy = True
             found = False
-            value_override = start[1]["warmth"]
+            value_override = start[1][name]
         else:
             value_override = None
         if not found and prev is None:            # nothing found in the first stage
@@ -540,7 +579,8 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
         # else: the whole-model search found nothing new; the previous plan still satisfies every lock, so LNS
         # continues from it.
         iters = {"warmth": params.lns_iters_warmth, "social": params.lns_iters_social,
-                 "rest": params.lns_iters_rest}[name]
+                 "rest": params.lns_iters_rest, "tier1": params.lns_iters_warmth,
+                 "moves": params.lns_iters_moves}[name]
         if st != cp_model.OPTIMAL and iters:
             t1 = time.perf_counter()
             prev, stat.lns_accepted = _lns(sm, name, dict(prev), iters, params, ev)
@@ -571,6 +611,10 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
 
 def _locked_message(name: str, v: dict[str, int], st: StageStat) -> str:
     proof = "proven best" if st.status == "optimal" else "best found within budget"
+    if name == "tier1":
+        return f"Tier-1 warmth locked ({proof}): {v['warm_tier1']} most vulnerable guests warm."
+    if name == "moves":
+        return f"Fewest moves locked ({proof}): {-st.value} already-seated guests moved."
     if name == "warmth":
         return (f"Warmth locked ({proof}): {v['warm_tier1']} tier-1, {v['warm_tier2']} tier-2, "
                 f"{v['warm_tier3']} tier-3 guests warm.")

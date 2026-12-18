@@ -27,6 +27,7 @@ class Candidate(BaseModel):
     violations: int = 0
     deterministic_time: float = 0.0
     wall_time: float = 0.0
+    moves: int | None = None            # re-solves only: anchored guests moved
 
 
 class PortfolioResult(BaseModel):
@@ -36,18 +37,32 @@ class PortfolioResult(BaseModel):
 
 
 def _run_seed(args) -> SolveResult:
-    inst_json, params_json = args
-    return solve(Instance.model_validate_json(inst_json), SolverParams.model_validate_json(params_json))
+    inst_json, params_json, anchor_json = args
+    anchor = Plan.model_validate_json(anchor_json) if anchor_json else None
+    return solve(Instance.model_validate_json(inst_json), SolverParams.model_validate_json(params_json),
+                 anchor=anchor)
+
+
+def _moves(anchor: Plan | None, assignment: dict[str, str]) -> int:
+    if anchor is None:
+        return 0
+    return sum(1 for g, z in anchor.assignment.items() if g in assignment and assignment[g] != z)
+
+
+def _rank_vector(vector: list[int], moves: int, anchored: bool) -> list[int]:
+    """Re-solves rank by (tier-1 warmth, fewest moves, the rest), the same order the solver uses."""
+    return [vector[0], -moves, *vector[1:]] if anchored else list(vector)
 
 
 def _rank(c: Candidate, order: int) -> tuple:
     """Smaller sorts first: verified before unverified, then best vector, then fixed order (seed, greedy last)."""
     ok = c.vector is not None and c.violations == 0
-    return (not ok, [-v for v in (c.vector or [])], order)
+    key = _rank_vector(c.vector, c.moves or 0, c.moves is not None) if c.vector else []
+    return (not ok, [-v for v in key], order)
 
 
 def run_portfolio(inst: Instance, seeds: list[int] = (1, 2, 3), base: SolverParams | None = None,
-                  log: EventLog | None = None, processes: int = 0) -> PortfolioResult:
+                  log: EventLog | None = None, processes: int = 0, anchor: Plan | None = None) -> PortfolioResult:
     base = base or SolverParams()
     prep = prepare(inst, log)
     ih = instance_hash(prep.instance)
@@ -60,13 +75,15 @@ def run_portfolio(inst: Instance, seeds: list[int] = (1, 2, 3), base: SolverPara
     params = [base.model_copy(update={"seed": sd, "events": False}) for sd in seeds]
     if processes and len(seeds) > 1:
         with ProcessPoolExecutor(max_workers=processes) as ex:
-            results = list(ex.map(_run_seed, [(prep.instance.model_dump_json(), p.model_dump_json()) for p in params]))
+            aj = anchor.model_dump_json() if anchor is not None else None
+            results = list(ex.map(_run_seed, [(prep.instance.model_dump_json(), p.model_dump_json(), aj)
+                                              for p in params]))
     else:
         # The first seed streams its decisions; the rest run quietly.
         results = []
         for i, p in enumerate(params):
             p = p.model_copy(update={"events": i == 0})
-            results.append(solve(prep.instance, p, log if i == 0 else None, prep=prep))
+            results.append(solve(prep.instance, p, log if i == 0 else None, prep=prep, anchor=anchor))
 
     entries: list[tuple[Candidate, SolveResult, int]] = []
     for sd, r in zip(seeds, results):
@@ -77,6 +94,8 @@ def run_portfolio(inst: Instance, seeds: list[int] = (1, 2, 3), base: SolverPara
             rep = verify(prep.instance, Plan(assignment=r.assignment), check_local=False)
             c.vector, c.violations = list(rep.vector), len(rep.violations)
             r.objective = rep.objective
+            if anchor is not None:
+                c.moves = _moves(anchor, r.assignment)
         entries.append((c, r, sd))                  # ties: lowest seed wins, whatever the list order
 
     g = greedy(prep, seed=base.seed)
@@ -88,12 +107,16 @@ def run_portfolio(inst: Instance, seeds: list[int] = (1, 2, 3), base: SolverPara
         rep = verify(prep.instance, Plan(assignment=g), check_local=False)
         gc.vector, gc.violations = list(rep.vector), len(rep.violations)
         gr.objective = rep.objective
+        if anchor is not None:
+            gc.moves = _moves(anchor, g)
+            gr.manifest.anchor_hash = plan_hash(anchor.assignment)
     entries.append((gc, gr, 10 ** 9))            # greedy always last on ties
 
     if log is not None:
         for c, _, _ in entries:
             label = f"seed {c.seed}" if c.solver == "cpsat" else "greedy"
             log.emit("RUN", "candidate", f"{label}: {c.status}" + (f", objective {c.vector}" if c.vector else "")
+                     + (f", {c.moves} moved" if c.moves is not None else "")
                      + (f", {c.violations} violations" if c.violations else ""),
                      delta={"violations": c.violations})
 

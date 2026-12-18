@@ -20,8 +20,23 @@ Built for WeMakeDevs × AWS Winter Hacks (Bharat Builds Tour), 17–20 December 
 
 ```bash
 python3.12 -m venv .venv && .venv/bin/pip install -e ".[dev]"
-.venv/bin/python -m pytest -q
+.venv/bin/python -m pytest -q -m "not slow"      # ~4 min; add -m slow for the long determinism/scale runs
 ```
+
+Solver from the command line:
+
+```bash
+python -m shaadi gen --seed 7 --guests 400 -o wedding.json
+python -m shaadi solve wedding.json -o plan.json --events runs/solve.jsonl     # decision log as JSONL
+python -m shaadi verify wedding.json plan.json                                # independent checker
+python -m shaadi why wedding.json plan.json g0042                             # why is this guest here?
+python -m shaadi why wedding.json plan.json g0042 --not Z07                   # ...and why not at Z07?
+python -m shaadi solve changed.json -o plan2.json --anchor plan.json --anchor-instance wedding.json
+python -m shaadi diagnose impossible.json                                     # minimal conflict set + fixes
+python -m shaadi.bench --out docs/benchmarks.md
+```
+
+Benchmarks: [docs/benchmarks.md](docs/benchmarks.md).
 
 ## Deploy
 

@@ -26,6 +26,17 @@ def tier(g: Guest, s: Settings) -> int:
     return 3
 
 
+def tier_reason(g: Guest, s: Settings) -> str:
+    """Why a guest is in their tier, in words (same rules as `tier`)."""
+    age = g.age if g.age is not None else 30
+    why1 = [f for f in ("infant", "pregnant", "health_sensitive") if g.has(f)] + \
+        ([f"aged {age}"] if age >= s.tier1_age else [])
+    if why1:
+        return ", ".join(w.replace("_", "-") for w in why1)
+    why2 = [f for f in ("walker", "wheelchair") if g.has(f)] + ([f"aged {age}"] if age >= s.tier2_age else [])
+    return ", ".join(why2)
+
+
 def is_critical(g: Guest, s: Settings) -> bool:
     return s.critical_hard and tier(g, s) == 1
 
@@ -49,25 +60,30 @@ def nearest(z: Zone, landmarks: list[Landmark], kind: str) -> int | None:
     return min(ds) if ds else None
 
 
-def comfort_penalty(g: Guest, z: Zone, landmarks: list[Landmark], s: Settings) -> int:
-    """Comfort cost of seating one guest in one zone (lower is better)."""
-    pen = 0
+def comfort_breakdown(g: Guest, z: Zone, landmarks: list[Landmark], s: Settings) -> list[tuple[str, int]]:
+    """Itemised comfort cost of seating one guest in one zone: (reason, points). Lower is better."""
+    out: list[tuple[str, int]] = []
     if g.has("vip"):
         d = nearest(z, landmarks, "stage")
-        if d is not None:
-            pen += d // s.stage_unit
+        if d is not None and d // s.stage_unit:
+            out.append((f"VIP {d / 10:.0f} m from the stage", d // s.stage_unit))
     if is_elder(g, s):
         if any(isqrt_dist(z, lm) < s.dj_noise_radius for lm in landmarks if lm.kind == "dj"):
-            pen += 3
+            out.append(("elder close to the DJ speakers", 3))
         w = nearest(z, landmarks, "washroom")
         if w is not None and w > s.washroom_far:
-            pen += 1
+            out.append((f"elder {w / 10:.0f} m from a washroom", 1))
     if g.diet in ("veg", "jain"):
         kinds = ["counter_jain"] if g.diet == "jain" else ["counter_veg", "counter_jain"]
         ds = [d for k in kinds if (d := nearest(z, landmarks, k)) is not None]
         if ds and min(ds) > s.counter_far:
-            pen += 1
-    return pen
+            out.append((f"{g.diet} guest {min(ds) / 10:.0f} m from their food counter", 1))
+    return out
+
+
+def comfort_penalty(g: Guest, z: Zone, landmarks: list[Landmark], s: Settings) -> int:
+    """Comfort cost of seating one guest in one zone (lower is better)."""
+    return sum(p for _, p in comfort_breakdown(g, z, landmarks, s))
 
 
 def min_fill_half_seats(z: Zone, s: Settings) -> int:

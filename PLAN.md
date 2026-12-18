@@ -110,18 +110,24 @@ Variables: `x[c,z] ∈ {0,1}` for core c in zone z (≈ 250 cores × 40 zones �
 *Re-solve (late RSVPs, cancellations, heater failure):*
 1. Hard rules.
 2. **Tier-1 warmth** (so a heater failure always re-warms the most vulnerable).
-3. **Fewest moves:** Σ half_seats_c · moved_c, with `AddHint(last accepted plan)`.
+3. **Fewest moves:** the number of guests seated in the anchor plan who change zone (each guest counts 1; new guests are free). The anchor is hinted to CP-SAT block by block.
 4. Tier-2 and tier-3 warmth, then social, comfort, tidiness.
-- **Large Neighbourhood Search:** fix every zone except those touched by the change plus k neighbours; widen only if no feasible plan is found.
-- Output: the diff ("6 guests moved, 0 elders lost warmth").
+- The same deterministic LNS as a fresh solve runs after each stage, with the re-solve's own stage order, so "moves" is never traded away for a lower-priority gain.
+- The seed portfolio ranks re-solve candidates by (tier-1 warmth, fewest moves, the rest), so the greedy fallback, which ignores the anchor, can't win by reshuffling everyone.
+- Output: a proposed plan version with a diff ("1 guest moved, 10 newly seated, 0 of the most vulnerable lost warmth."). Only the newest proposal can be accepted; a result anchored on anything but the current accepted plan is refused as stale; rollback creates a new accepted version (`shaadi/plans.py`).
+- Measured (400 guests): no change → 0 moved, same plan hash, 2 s; 10 late RSVPs → 1 moved, 9 s; worst heater failure (7 tier-1 guests went cold) → all 30 tier-1 guests warm again, 22 moved, 14 s.
+- Tested against brute force: on random tiny weddings with one change, (tier-1 warmth, moves) equals the exact optimum.
 
-**When there is no feasible plan:**
-1. Model every relaxable rule with an enforcement literal: each keep_apart, pin, critical-warmth rule, accessibility rule, plus **K virtual extra zones** and **capacity +2 per zone**, each guarded by an assumption "not used".
-2. Ask CP-SAT for `SufficientAssumptionsForInfeasibility` (a sufficient, not necessarily minimal, set).
-3. **Deletion pass:** drop each rule in the set in turn, re-check feasibility with a small deterministic budget, and keep only the rules that are needed. The result is a **minimal** conflict set.
-4. Report it in plain English with fixes: "Bua (keep apart from Mausi), Mausi, and the 2 accessible zones can't all hold. Add 1 accessible zone, or drop one of these rules."
+**When there is no feasible plan** (as built in Phase 3, `shaadi/diagnose.py`):
+1. Contradictions visible without search are reported by preprocessing (pin to a closed zone, a block bigger than every zone, more guests than seats, ...).
+2. Otherwise a relaxation model gives every relaxable rule an enforcement literal: each keep-apart pair of blocks, each pin, each tier-1 warm seat, each accessibility need, each zone's capacity (relaxed = unlimited extra seats there), and one "no extra tables" rule (relaxed = up to 3 virtual warm, accessible tables, used in order).
+3. With every literal assumed, CP-SAT returns a sufficient set of assumptions for infeasibility.
+4. **Deletion pass:** drop each rule of that set in turn and re-check (single worker, fixed seed, deterministic budget). A rule that's still in conflict without it is dropped, and the set is shrunk again with the solver's own core. A rule shown to be needed stays needed in every smaller set, so each is checked once. The result is a **minimal** conflict set.
+5. **Repairs:** for each rule in the set, with every *other* rule of the wedding enforced, find the smallest repair (fewest seats to add at that zone, fewest tables) and whether that change alone fixes the whole plan.
+6. Plain English: "No seating plan can satisfy these 4 rules together: Bua and Mausi must sit apart. ... Any one of these fixes works: Add 1 table. / Drop the keep-apart rule between Bua and Mausi."
+- Tested against brute force on 600 random tiny weddings: diagnosis says "feasible" exactly when a plan exists, every conflict set is minimal, and every "fixes everything" repair, applied to the instance, really yields a valid plan.
 
-**Explanations ("Why is Nani at Z7?"):** per-guest breakdown of objective terms, citing rule provenance. A counterfactual ("why not Z3?") forces the alternative and re-solves with a small deterministic budget: "Putting Nani at Z3 would push Dadaji (91) out of a warm seat."
+**Explanations ("Why is Nani at Z7?"):** a per-guest breakdown in decision order (hard rules, warmth with the reason for the guest's tier, company with each tie's weight and provenance, itemised comfort). A counterfactual ("why not Z3?") first checks hard reasons (not accessible, not warm for a tier-1 guest, pinned, too small). If none apply, it forces the block into Z3, re-solves just the two tables involved lexicographically (everything else fixed), and reports the first objective term in priority order that gets worse: "Putting Nani at Z3 would mean 1 fewer tier-1 guest in a warm seat (Dadaji (91) would sit somewhere cooler)."
 
 **Deterministic Large Neighbourhood Search (as built in Phase 2).** After each global stage hits its deterministic budget, a custom LNS keeps improving it. CP-SAT's own multi-worker LNS stalled on some 400-guest weddings and is not deterministic across machines.
 - Each step frees k zones (default 4) and builds a *sub-model* over only the cores in those zones. Every other core stays fixed, so a step costs milliseconds, not seconds.

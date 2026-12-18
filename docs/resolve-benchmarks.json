@@ -1,0 +1,122 @@
+[
+ {
+  "guests": 100,
+  "change": "no change",
+  "status": "optimal",
+  "seconds": 0.2,
+  "moved": 0,
+  "newly_seated": 0,
+  "tier1_warm": "5/5",
+  "verified": true
+ },
+ {
+  "guests": 100,
+  "change": "5 late RSVPs",
+  "status": "optimal",
+  "seconds": 0.2,
+  "moved": 0,
+  "newly_seated": 5,
+  "tier1_warm": "5/5",
+  "verified": true
+ },
+ {
+  "guests": 100,
+  "change": "heater H1 fails (4 tier-1 cold)",
+  "status": "optimal",
+  "seconds": 0.4,
+  "moved": 11,
+  "newly_seated": 0,
+  "tier1_warm": "5/5",
+  "verified": true
+ },
+ {
+  "guests": 100,
+  "change": "table Z06 closed (11 seated)",
+  "status": "optimal",
+  "seconds": 0.8,
+  "moved": 14,
+  "newly_seated": 0,
+  "tier1_warm": "5/5",
+  "verified": true
+ },
+ {
+  "guests": 400,
+  "change": "no change",
+  "status": "optimal",
+  "seconds": 2.4,
+  "moved": 0,
+  "newly_seated": 0,
+  "tier1_warm": "30/30",
+  "verified": true
+ },
+ {
+  "guests": 400,
+  "change": "10 late RSVPs",
+  "status": "optimal",
+  "seconds": 8.5,
+  "moved": 1,
+  "newly_seated": 10,
+  "tier1_warm": "31/31",
+  "verified": true
+ },
+ {
+  "guests": 400,
+  "change": "heater H3 fails (7 tier-1 cold)",
+  "status": "feasible",
+  "seconds": 13.5,
+  "moved": 22,
+  "newly_seated": 0,
+  "tier1_warm": "30/30",
+  "verified": true
+ },
+ {
+  "guests": 400,
+  "change": "table Z01 closed (12 seated)",
+  "status": "feasible",
+  "seconds": 16.6,
+  "moved": 14,
+  "newly_seated": 0,
+  "tier1_warm": "30/30",
+  "verified": true
+ },
+ {
+  "guests": 1000,
+  "change": "no change",
+  "status": "optimal",
+  "seconds": 22.6,
+  "moved": 0,
+  "newly_seated": 0,
+  "tier1_warm": "59/59",
+  "verified": true
+ },
+ {
+  "guests": 1000,
+  "change": "10 late RSVPs",
+  "status": "feasible",
+  "seconds": 61.0,
+  "moved": 6,
+  "newly_seated": 10,
+  "tier1_warm": "60/60",
+  "verified": true
+ },
+ {
+  "guests": 1000,
+  "change": "heater H1 fails (7 tier-1 cold)",
+  "status": "feasible",
+  "seconds": 61.2,
+  "moved": 32,
+  "newly_seated": 0,
+  "tier1_warm": "59/59",
+  "verified": true
+ },
+ {
+  "guests": 1000,
+  "change": "table Z108 closed (13 seated)",
+  "status": "feasible",
+  "seconds": 62.8,
+  "moved": 22,
+  "newly_seated": 0,
+  "tier1_warm": "59/59",
+  "verified": true
+ }
+]
