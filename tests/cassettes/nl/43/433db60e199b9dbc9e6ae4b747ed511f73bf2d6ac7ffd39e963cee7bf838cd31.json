@@ -1,0 +1,28 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "walker",
+   "kind": "flag",
+   "quote": "Usha ji ko ghutno mein dard hai, chalne mein dikkat.",
+   "subject_as_written": "Usha ji",
+   "subject_id": "G08"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Deepak Kapoor",
+   "other_id": "G09",
+   "quote": "Deepak Kapoor ke saath.",
+   "strength": "prefer",
+   "subject_as_written": "Usha ji",
+   "subject_id": "G08",
+   "weight": 3
+  }
+ ],
+ "seconds": 8.584,
+ "usage": {
+  "inputTokens": 3097,
+  "outputTokens": 703
+ }
+}

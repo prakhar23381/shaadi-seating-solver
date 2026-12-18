@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Anil Verma",
+   "other_id": "G02",
+   "quote": "Anil Verma के साथ बिठाना।",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.393,
+ "usage": {
+  "inputTokens": 3065,
+  "outputTokens": 257
+ }
+}

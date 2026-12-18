@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Vikram",
+   "other_id": "G13",
+   "quote": "Vikram ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.083,
+ "usage": {
+  "inputTokens": 3057,
+  "outputTokens": 478
+ }
+}

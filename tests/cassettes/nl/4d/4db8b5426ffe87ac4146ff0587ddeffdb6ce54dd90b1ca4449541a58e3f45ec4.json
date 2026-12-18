@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Under no circumstances seat me near Rohan Mehta.",
+   "strength": "must",
+   "weight": 5
+  }
+ ],
+ "seconds": 3.865,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 310
+ }
+}

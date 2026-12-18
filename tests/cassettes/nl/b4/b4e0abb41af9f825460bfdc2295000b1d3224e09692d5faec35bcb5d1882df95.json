@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "",
+   "quote": "Will arrive by 7 pm.",
+   "strength": "prefer",
+   "subject_as_written": "",
+   "weight": 1
+  }
+ ],
+ "seconds": 2.844,
+ "usage": {
+  "inputTokens": 3028,
+  "outputTokens": 115
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rekha Gupta",
+   "other_id": "B10",
+   "quote": "Rekha Gupta से दूर रखना।",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.063,
+ "usage": {
+  "inputTokens": 3035,
+  "outputTokens": 327
+ }
+}

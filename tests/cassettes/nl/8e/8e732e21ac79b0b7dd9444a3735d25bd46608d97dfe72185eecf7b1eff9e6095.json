@@ -1,0 +1,29 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Pushpa Verma",
+   "other_id": "G03",
+   "quote": "Pushpa Verma ke paas rakhna",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "age": 85,
+   "kind": "age",
+   "quote": "85 saal"
+  },
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Thand lagti hai"
+  }
+ ],
+ "seconds": 9.402,
+ "usage": {
+  "inputTokens": 3048,
+  "outputTokens": 1546
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan",
+   "other_id": "B13",
+   "quote": "Rohan ke saath mat bithana.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 6.255,
+ "usage": {
+  "inputTokens": 3034,
+  "outputTokens": 760
+ }
+}

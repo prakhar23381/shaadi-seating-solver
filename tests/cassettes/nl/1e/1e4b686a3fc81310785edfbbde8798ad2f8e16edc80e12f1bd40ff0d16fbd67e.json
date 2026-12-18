@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Kamla Devi Sharma",
+   "other_id": "B04",
+   "quote": "Kamla Devi Sharma के साथ बिठाना, बहुत पुरानी सहेली हैं।",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.225,
+ "usage": {
+  "inputTokens": 3088,
+  "outputTokens": 286
+ }
+}

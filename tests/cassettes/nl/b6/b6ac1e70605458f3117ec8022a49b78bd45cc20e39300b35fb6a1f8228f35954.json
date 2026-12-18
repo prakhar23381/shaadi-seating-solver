@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Arjun Sharma",
+   "other_id": "B18",
+   "quote": "I wouldn't mind sitting near Arjun Sharma.",
+   "strength": "prefer",
+   "weight": 1
+  }
+ ],
+ "seconds": 4.021,
+ "usage": {
+  "inputTokens": 3067,
+  "outputTokens": 143
+ }
+}

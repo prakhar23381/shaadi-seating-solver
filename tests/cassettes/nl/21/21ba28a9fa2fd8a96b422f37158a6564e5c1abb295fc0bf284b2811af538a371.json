@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Arjun Sharma",
+   "other_id": "B18",
+   "quote": "Priya Gupta ko Arjun Sharma ke paas mat rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Priya Gupta",
+   "subject_id": "B11",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.762,
+ "usage": {
+  "inputTokens": 3074,
+  "outputTokens": 358
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Deepak Kapoor",
+   "other_id": "G09",
+   "quote": "Rahul would rather not sit near Deepak Kapoor.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.414,
+ "usage": {
+  "inputTokens": 3039,
+  "outputTokens": 315
+ }
+}

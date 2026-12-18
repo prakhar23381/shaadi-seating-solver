@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Mama",
+   "other_id": "B07",
+   "quote": "Chacha aur Mama ko alag rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Chacha",
+   "subject_id": "B16",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.463,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 1156
+ }
+}

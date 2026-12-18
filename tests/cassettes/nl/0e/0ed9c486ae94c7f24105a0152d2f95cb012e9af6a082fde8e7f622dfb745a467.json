@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Anjali Sharma",
+   "other_id": "B01",
+   "quote": "Rohan Mehta ko Anjali Sharma se bilkul door rakhna.",
+   "strength": "must",
+   "weight": 5
+  }
+ ],
+ "seconds": 4.024,
+ "usage": {
+  "inputTokens": 3042,
+  "outputTokens": 379
+ }
+}

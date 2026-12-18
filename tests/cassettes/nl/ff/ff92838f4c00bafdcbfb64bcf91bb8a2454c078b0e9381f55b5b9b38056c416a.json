@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "nana",
+   "other_id": "B07",
+   "quote": "Nani ko nana ke saath hi bithana.",
+   "strength": "prefer",
+   "subject_as_written": "Nani",
+   "subject_id": "B08",
+   "weight": 4
+  }
+ ],
+ "seconds": 7.673,
+ "usage": {
+  "inputTokens": 3034,
+  "outputTokens": 1237
+ }
+}

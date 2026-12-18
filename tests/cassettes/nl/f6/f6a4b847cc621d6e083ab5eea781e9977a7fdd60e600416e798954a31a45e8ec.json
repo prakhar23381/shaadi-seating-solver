@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Chachi",
+   "other_id": "B17",
+   "quote": "Mami ko Chachi se alag rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Mami",
+   "weight": 3
+  }
+ ],
+ "seconds": 8.14,
+ "usage": {
+  "inputTokens": 3068,
+  "outputTokens": 613
+ }
+}

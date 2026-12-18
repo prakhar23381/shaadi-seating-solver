@@ -1,0 +1,10 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [],
+ "seconds": 5.102,
+ "usage": {
+  "inputTokens": 3039,
+  "outputTokens": 467
+ }
+}

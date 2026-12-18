@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohun Singh",
+   "other_id": "G11",
+   "quote": "With Rohun Singh please.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.555,
+ "usage": {
+  "inputTokens": 3052,
+  "outputTokens": 184
+ }
+}

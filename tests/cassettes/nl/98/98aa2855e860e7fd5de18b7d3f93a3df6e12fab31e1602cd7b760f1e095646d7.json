@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "saas",
+   "other_id": "B04",
+   "quote": "Meri saas ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 6.738,
+ "usage": {
+  "inputTokens": 3064,
+  "outputTokens": 474
+ }
+}

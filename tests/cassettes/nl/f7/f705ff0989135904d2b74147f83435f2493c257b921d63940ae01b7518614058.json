@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "age": 80,
+   "kind": "age",
+   "quote": "80 saal ke hain"
+  },
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "asthma hai"
+  }
+ ],
+ "seconds": 5.091,
+ "usage": {
+  "inputTokens": 3066,
+  "outputTokens": 268
+ }
+}

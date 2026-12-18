@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan bhaiya",
+   "other_id": "B13",
+   "quote": "Rohan bhaiya ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.964,
+ "usage": {
+  "inputTokens": 3033,
+  "outputTokens": 572
+ }
+}

@@ -1,0 +1,35 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "age": 85,
+   "kind": "age",
+   "quote": "85 saal.",
+   "subject_as_written": "Shanti Verma",
+   "subject_id": "G04"
+  },
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Thand lagti hai.",
+   "subject_as_written": "Shanti Verma",
+   "subject_id": "G04"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Pushpa Verma",
+   "other_id": "G03",
+   "quote": "Pushpa Verma ke paas rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Shanti Verma",
+   "subject_id": "G04",
+   "weight": 3
+  }
+ ],
+ "seconds": 8.913,
+ "usage": {
+  "inputTokens": 3079,
+  "outputTokens": 734
+ }
+}

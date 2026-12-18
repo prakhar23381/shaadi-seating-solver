@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Rohan Mehta से बिल्कुल दूर रखना।",
+   "strength": "must",
+   "subject_as_written": ""
+  }
+ ],
+ "seconds": 4.916,
+ "usage": {
+  "inputTokens": 3076,
+  "outputTokens": 243
+ }
+}

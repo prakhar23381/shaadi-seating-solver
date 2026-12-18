@@ -1,0 +1,26 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "Manoj ji Jain hain",
+   "subject_as_written": "Manoj ji",
+   "subject_id": "B09"
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Suresh Sharma",
+   "other_id": "B16",
+   "quote": "Suresh Sharma se door",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.943,
+ "usage": {
+  "inputTokens": 3076,
+  "outputTokens": 280
+ }
+}

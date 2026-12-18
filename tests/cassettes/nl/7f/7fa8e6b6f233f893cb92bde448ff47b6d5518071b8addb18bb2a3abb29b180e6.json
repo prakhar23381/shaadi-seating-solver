@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Keep Rohan Mehta away from me.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.584,
+ "usage": {
+  "inputTokens": 3033,
+  "outputTokens": 396
+ }
+}

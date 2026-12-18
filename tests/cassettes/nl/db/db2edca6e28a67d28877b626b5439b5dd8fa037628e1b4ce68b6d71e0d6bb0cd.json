@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rekha Gupta",
+   "other_id": "B10",
+   "quote": "Rekha Gupta से दूर रखना।",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.721,
+ "usage": {
+  "inputTokens": 3067,
+  "outputTokens": 244
+ }
+}

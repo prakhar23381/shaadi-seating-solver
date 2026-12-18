@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "VIP, minister's office."
+  }
+ ],
+ "seconds": 4.338,
+ "usage": {
+  "inputTokens": 3063,
+  "outputTokens": 159
+ }
+}

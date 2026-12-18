@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Priya Gupta",
+   "other_id": "B11",
+   "quote": "I don't mind sitting with Priya Gupta.",
+   "strength": "prefer",
+   "subject_as_written": "Anjali Sharma",
+   "weight": 1
+  }
+ ],
+ "seconds": 4.154,
+ "usage": {
+  "inputTokens": 3067,
+  "outputTokens": 182
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "Pure Jain, no onion garlic."
+  }
+ ],
+ "seconds": 4.738,
+ "usage": {
+  "inputTokens": 3065,
+  "outputTokens": 112
+ }
+}

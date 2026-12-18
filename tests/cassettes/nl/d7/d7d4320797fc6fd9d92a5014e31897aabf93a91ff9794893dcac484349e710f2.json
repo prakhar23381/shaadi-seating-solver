@@ -1,0 +1,26 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Pushpa ji veg hain.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Usha Kapoor",
+   "other_id": "G08",
+   "quote": "Usha Kapoor ke paas rakhna.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.125,
+ "usage": {
+  "inputTokens": 3047,
+  "outputTokens": 412
+ }
+}

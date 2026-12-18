@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Vikram Rao",
+   "other_id": "G13",
+   "quote": "Amit ko Vikram Rao se door hi rakhna.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.582,
+ "usage": {
+  "inputTokens": 3038,
+  "outputTokens": 469
+ }
+}

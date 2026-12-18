@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "infant",
+   "kind": "flag",
+   "quote": "Coming with our baby Aarav.",
+   "subject_as_written": "baby Aarav",
+   "subject_id": "G07"
+  }
+ ],
+ "seconds": 5.664,
+ "usage": {
+  "inputTokens": 3059,
+  "outputTokens": 240
+ }
+}

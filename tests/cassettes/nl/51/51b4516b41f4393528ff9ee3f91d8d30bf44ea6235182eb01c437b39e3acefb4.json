@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Priya Nair",
+   "other_id": "B12",
+   "quote": "seat me with Priya Nair",
+   "strength": "prefer",
+   "weight": 2
+  }
+ ],
+ "seconds": 5.615,
+ "usage": {
+  "inputTokens": 3074,
+  "outputTokens": 300
+ }
+}

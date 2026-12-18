@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Amit Joshii",
+   "other_id": "G12",
+   "quote": "Amit Joshii ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.698,
+ "usage": {
+  "inputTokens": 3028,
+  "outputTokens": 326
+ }
+}

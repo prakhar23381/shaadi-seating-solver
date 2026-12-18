@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Sunita Sharma",
+   "other_id": "B03",
+   "quote": "Sunita Sharma ke saath baithna chahti hain",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.416,
+ "usage": {
+  "inputTokens": 3081,
+  "outputTokens": 304
+ }
+}

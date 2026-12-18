@@ -1,0 +1,27 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "sit near Amit Joshi",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Farhan Sheikh",
+   "other_id": "G14",
+   "quote": "near Amit Joshi and Farhan Sheikh",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.035,
+ "usage": {
+  "inputTokens": 3049,
+  "outputTokens": 567
+ }
+}

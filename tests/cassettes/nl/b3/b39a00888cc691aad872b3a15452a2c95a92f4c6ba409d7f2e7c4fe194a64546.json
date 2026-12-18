@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Mummy",
+   "other_id": "B03",
+   "quote": "Mummy ke paas bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.748,
+ "usage": {
+  "inputTokens": 3031,
+  "outputTokens": 533
+ }
+}

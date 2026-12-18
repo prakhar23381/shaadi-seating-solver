@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Arjun",
+   "other_id": "B18",
+   "quote": "Vicky ko Arjun ke saath bithao.",
+   "strength": "prefer",
+   "subject_as_written": "Vicky",
+   "subject_id": "B05",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.633,
+ "usage": {
+  "inputTokens": 3064,
+  "outputTokens": 358
+ }
+}

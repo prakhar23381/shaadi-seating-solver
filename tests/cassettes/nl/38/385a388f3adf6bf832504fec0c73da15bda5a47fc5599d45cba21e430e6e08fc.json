@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Ramesh Gupta",
+   "other_id": "B07",
+   "quote": "Deepak ji ko Ramesh Gupta ke saath zaroor bithana.",
+   "strength": "must",
+   "subject_as_written": "Deepak ji",
+   "subject_id": "G09"
+  }
+ ],
+ "seconds": 5.454,
+ "usage": {
+  "inputTokens": 3079,
+  "outputTokens": 309
+ }
+}

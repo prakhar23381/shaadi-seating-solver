@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Singh",
+   "other_id": "G11",
+   "quote": "Arjun absolutely must not be anywhere near Rohan Singh.",
+   "strength": "must",
+   "subject_as_written": "Arjun"
+  }
+ ],
+ "seconds": 3.983,
+ "usage": {
+  "inputTokens": 3081,
+  "outputTokens": 139
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Priya Nayar",
+   "other_id": "B12",
+   "quote": "Seat me with Priya Nayar.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.698,
+ "usage": {
+  "inputTokens": 3066,
+  "outputTokens": 176
+ }
+}

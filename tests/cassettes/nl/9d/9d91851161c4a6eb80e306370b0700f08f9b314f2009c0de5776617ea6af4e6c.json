@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "Seat me with Amit Joshi.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.339,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 451
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rajiv Khanna",
+   "other_id": "G16",
+   "quote": "Amit must sit with Rajiv Khanna.",
+   "strength": "must",
+   "subject_id": "G12"
+  }
+ ],
+ "seconds": 6.493,
+ "usage": {
+  "inputTokens": 3077,
+  "outputTokens": 396
+ }
+}

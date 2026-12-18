@@ -41,9 +41,9 @@ A wedding planner uploads the guest list and places tables, sofa zones and heate
 3. Compute each core's **need tier** for warmth from its members: tier 1 (80+, health_sensitive, infant, pregnant), tier 2 (65–79, walker), tier 3 (everyone else). Thresholds are configurable.
 4. Compute zone warmth from heaters and wind.
 
-### 2.1 Inputs (structured + natural language, deterministic)
+### 2.1 Inputs (structured + natural language; the decision stays deterministic)
 
-**Principle: no LLM in the decision path.** The seating plan is a pure function of the confirmed inputs. The same confirmed inputs always give the same plan, byte for byte (§3.1). Text is turned into rules by deterministic code; anything it can't read is shown to the planner to resolve with a form, never guessed.
+**Principle: no model in the decision path.** The seating plan is a pure function of the confirmed inputs. The same confirmed inputs always give the same plan, byte for byte (§3.1). A language model may *propose* rules from free text; deterministic checks test each proposal against the note, and only rules a planner confirms reach the solver.
 
 Indian wedding data rarely arrives as a clean spreadsheet: a half-filled Excel sheet, notes like "Nani ke ghutne kharab hain, heater ke paas", RSVP messages like "Hum 5 log aayenge, Dadi bhi". The app accepts these, but the solver only ever sees validated, confirmed rules.
 
@@ -51,33 +51,30 @@ Indian wedding data rarely arrives as a clean spreadsheet: a half-filled Excel s
 |---|---|---|
 | 1. Guest sheet (CSV/XLSX, template) | name, side, household, age, phone, RSVP, flag columns, **notes** column | guest rows; notes go through the parser |
 | 2. Tags in notes (exact syntax) | `#wheelchair #age:84 @with:Rohan @apart:"Chachi (Groom side)"` | rules, no interpretation needed |
-| 3. Per-guest notes (free text, Hinglish OK) | "84 saal, wheelchair, beta Rohan saath baithega. Chachi se baat nahi hoti." | flags {wheelchair, age 84}, must_together(Nani, Rohan), keep_apart(Nani, Chachi) |
+| 3. Per-guest notes (free text, Hinglish OK) | "84 saal, wheelchair, beta Rohan saath baithega. Chachi se baat nahi hoti." | proposed: flags {wheelchair, age 84}, together(Nani, Rohan), apart(Nani, Chachi), each confirmed by the planner |
 | 4. Rule builder (UI form) | [Guest/group] [keep apart from / seat with / near / away from] [Guest/group/zone] | rules directly |
 | 5. Pasted RSVP lines | "Sharma family – 4 log aayenge" / "Mama ji nahi aa payenge" | RSVP updates (parser) |
 | 6. Venue | pick a template; place zones, heaters, stage, DJ, ramp on the canvas; set wind | zones, heaters, computed warmth |
 
 **Fixed action list** (the only things any input can produce): `add_guests`, `update_guest(flags)`, `set_rsvp`, `must_together`, `keep_apart`, `prefer_together/apart(weight)`, `group_together(selector)`, `pin(guest, zone)`, `set_zone(status|accessible)`, `set_heater(status)`. Selectors cover groups: `{side, household, tag, age_min, …}`.
 
-**Deterministic text parser** (channels 3 and 5):
-1. **Normalise:** lowercase, transliteration variants folded ("ghutne/ghutno/ghutnon", "saath/sath"), honorifics stripped ("ji", "sahab"), Devanagari mapped to the same lexicon.
-2. **Split into clauses** on punctuation and conjunctions ("aur", "and", "but", "lekin").
-3. **Match** each clause against a versioned lexicon + pattern table:
-   - flags: wheelchair, walker, "ghutne/knee", pregnant/"pet se", infant/"chhota baccha", diabetic → health, age ("84 saal", "age 84", "84 yrs");
-   - relation verbs: together ("saath", "ke paas", "with"), apart ("door", "alag", "baat nahi", "jhagda", "not with");
-   - people: guest names (exact, then normalised edit distance ≤ 1 on long names) and kinship terms (Chachu, Bua, Mama, Mausi, Nani, Dadi…) resolved relative to the note's guest via household and side;
-   - negation scope ("wheelchair nahi chahiye", "no longer feuding") flips or cancels the match.
-4. **Output** actions, each with the matched span and the lexicon rule id that produced it.
-5. **Unresolved spans** (no rule matched, ambiguous name, kinship with two candidates) become **questions** on a review card: "Which Sunita?", "We couldn't read: 'thoda sa alag rakhna Verma logon se' — add a rule?" with the rule builder prefilled. Nothing is guessed.
-6. **Preview and confirm:** proposed rules shown with the source span highlighted. Hard rules always need a click; soft preferences can be bulk-accepted.
-7. **Provenance:** each confirmed rule stores source text, span, lexicon rule id, parser version and who confirmed it. The decision log cites it ("kept away from Fufaji: your note on 18 Dec, rule APART-03").
+**Note parser** (channel 3; `shaadi/nl/`): *a model proposes, checks reject or flag, the planner confirms.*
+1. **Tags first:** exact tags go through the tag parser; only the remaining text is sent to a model.
+2. **Propose:** Claude on Bedrock (Converse API, one tool whose schema is the proposal list). Each proposal quotes the exact words it came from and writes the other guest's name as the note wrote it. The model sees a privacy-minimal roster (id, name, side, household; filtered for big weddings), never flags, phones or other notes. Default: Claude Sonnet 5 through an India-only (`in.`) inference profile, chosen over Claude Haiku 5.5 on the eval (90% vs 79% of labelled rules found; much stronger on negation and relationship words). An optional second, independent extraction (another model) can be turned on; on the eval it added review work without catching more.
+3. **Deterministic checks** (`checks.py`), never a confidence score:
+   - **rejected** when provably wrong: malformed, quote not in the note, unknown or declined guest, self-pair, the name isn't in the quote or doesn't match the chosen guest, an age that isn't the number in the quote;
+   - **flagged** with a reason when suspicious: together/apart cue words disagree with the proposal, a hard rule without a "never/must/kabhi nahi", a relationship word (nani, chachi: the guest list has no relationships, so always flagged, with an age plausibility check), an ambiguous or partial name (plus a question with the candidates), a flag or diet without a cue word, the second extraction (when on) missed it or read it differently, instruction-like text in the note, a fact assigned to the note's owner while the quote talks about a relative or everyone;
+   - **no issues found** otherwise, which means "no check fired", not "correct".
+4. **Omissions are visible:** clauses no proposal used, unused facts (a number, "wheelchair") and guests named in the note that no rule involves are listed next to the note.
+5. **Confirm:** the planner sees deterministic wording ("Never seat A and B at the same table") next to the highlighted quote. Hard rules always need their own click; only unflagged soft rules and facts can be bulk-accepted.
+6. **Replay:** model answers are cached by hash(note, owner, roster, model, prompt version), stored with the event, so a parse can be reproduced; tests replay recorded answers ("cassettes") and never call a model.
+7. **Fallback:** if Bedrock is unavailable, a deterministic rule-based extractor (`baseline.py`) proposes instead, and the same checks apply.
+8. **Provenance:** each confirmed rule stores source text, span, prompt version and model, and who confirmed it.
 
-**Optional AI assist (off by default, outside the decision path):** for a span the parser couldn't read, a "Suggest" button may ask a Claude model on Bedrock for a *suggested* rule, shown prefilled in the rule builder. It is treated exactly like typing the rule by hand: the planner confirms or edits it, and the confirmed rule (not the model output) is what's stored. The solver, explanations and replays never call a model, so turning the assist off changes nothing about plans.
-
-**Testing the parser** (three corpora, so the parser isn't graded on its own templates):
-- **A. In-lexicon notes:** the generator (§6.2) writes notes from each guest's true flags/relations using the lexicon's phrasings. Sanity check.
-- **B. Held-out phrasings:** a separate template set whose phrasings are deliberately *not* in the lexicon. Measures what happens on unfamiliar text: misses must become questions, never wrong rules.
-- **C. Frozen paraphrase corpus:** about 500 notes paraphrased once, at development time, with an LLM, reviewed, and committed as test fixtures, plus about 40 hand-written hard cases (negation, sarcasm, relative kinship, same-name guests, mixed scripts, instruction-looking text). The app stays LLM-free; the test data is just varied.
-- **Targets:** zero false hard rules on all three corpora (a wrong keep-apart is worse than a missed one); every miss surfaces as an unresolved span; recall per action type reported in the README.
+**Measuring it** (`python -m shaadi.nl.eval`, report in `docs/nl-eval.md`):
+- **Labelled set:** about 140 hand-written notes against a fixed roster with deliberate name collisions (English, Hinglish, Devanagari, kinship, negation traps, ambiguity, typos, facts, no-rule notes, prompt injection).
+- **Mutation harness:** known-correct proposals are broken one way at a time (flip together/apart, swap the guest, invent a quote, change strength or value, drop a rule); the report gives the share each check catches, plus the false-flag rate on correct proposals.
+- **Extractors:** recall, precision of what the planner is shown, and the share of each extractor's real mistakes the checks caught, for the rule-based extractor, each model alone, and the model pair.
 
 ---
 
@@ -157,7 +154,7 @@ Variables: `x[c,z] ∈ {0,1}` for core c in zone z (≈ 250 cores × 40 zones �
 | Portfolio | Winner = best verified objective vector; ties → lowest seed; greedy last. Finish order doesn't matter. |
 | Re-solve history | Re-solves are anchored on the **last accepted plan**. Events are sequence-numbered; state = fold over the ordered event log. How RSVP bursts were batched never changes an accepted plan. |
 | Library and machine | OR-Tools version pinned; the same container image runs locally and on Lambda (fixed architecture). |
-| Text | Deterministic parser only (§2.1); explanations and decision-log messages from templates. |
+| Text | Models only propose rules from notes, and only confirmed rules reach the solver (§2.1); answers are cached for replay. Explanations and decision-log messages come from templates. |
 | Telemetry | Event timestamps and durations are recorded but **excluded** from the plan hash. |
 
 Every plan stores a **run manifest**: `{instance_hash, solver params, seeds, budgets, OR-Tools version, parser version, plan_hash}`. A "Reproduce" button (and CLI) re-runs from the manifest and checks the plan hash matches, which gives judges a one-click audit.
@@ -203,7 +200,7 @@ CloudWatch dashboard + X-Ray: solve time, objective vector, optimality gap, gues
 
 1. **Landing:** "Try the demo wedding" (one click, own sandbox copy, no sign-up) or sign in to plan your own.
 2. **Event setup:** upload a guest CSV/XLSX (template provided); venue canvas to place zones, heaters, stage, DJ, ramp, and set wind. Warmth shading updates live as heaters move.
-3. **Review cards:** parser output with highlighted spans, "Which Sunita?" questions, rule builder form, optional "Suggest" (Bedrock).
+3. **Review cards:** proposed rules in deterministic wording next to the highlighted quote, "rejected / flagged: reason / no issues found" labels, unused text listed, "Which Sunita?" questions, rule builder form.
 4. **Floor plan:** SVG canvas with warmth tint and accessibility icons. Hover a guest for "why here?". Drag to pin, which becomes a hard rule and triggers a re-solve.
 5. **Live decision view** (§5.1).
 6. **Changes feed:** late RSVP / heater failed → proposed plan with diff (who moved, why) → Accept / Reject; rollback.
@@ -267,7 +264,7 @@ Realistic Indian wedding instances, reproducible by seed:
 - **Random preferences:** each guest gets k ~ Poisson(λ) prefer_together picks, biased toward the same cluster with noise toward random people. Asymmetric likes, unrequited likes, mutual dislikes, preference cycles (A→B→C→A), references to declined or nonexistent guests.
 - Feuds: random keep_apart pairs, including *inside* the same family, at density ρ.
 - Venue generator: zones of mixed kinds and capacities, heaters placed to produce a controlled number of warm seats (scarcity ratio), wind, accessible fraction.
-- Notes for parser corpora A and B (§2.1).
+- Guest notes for the parser demo (the labelled eval set is hand-written, §2.1).
 - Knobs: guests (5 → 1,500), capacity slack (−10% → +30%), warm-seat scarcity, feud density, preference density and noise, wheelchair rate.
 
 ### 6.3 Property-based tests (Hypothesis, random instances)
@@ -380,7 +377,7 @@ Times are budgets, not estimates: if a phase runs 50% over, cut scope inside it.
 
 ### Phase 5: Natural-language parser and frontend (Sat evening → Sun late morning, 8 h)
 **Goal:** a non-technical planner can use it, and anyone watching can follow what the solver decides.
-- **5a (1.5 h): Hinglish/English lexicon parser** (§2.1): normalisation, clauses, negation, name + kinship resolution, unresolved-span questions; corpora A and B; corpus C generated once and committed.
+- **5a: note parser** (§2.1): Bedrock extractor, deterministic checks, rule-based fallback, labelled eval set, mutation harness, API endpoints.
 - **5b (6.5 h): frontend** (can start against JSONL files recorded in Phase 2):
   - landing with "Try the demo wedding";
   - import, review cards, rule builder;
@@ -389,7 +386,7 @@ Times are budgets, not estimates: if a phase runs 50% over, cut scope inside it.
   - **live decision view** (§5.1) including the AWS panel and replay scrubber;
   - changes feed with Accept/Reject, conflicts view, Reproduce.
 
-**Exit criteria:** the parser has zero false hard rules on corpora A, B and C, and every miss is a question; on the deployed site, someone who hasn't seen it can click "Try the demo wedding", solve, see why a chosen guest sits where they do, fail a heater and accept the new plan, without help; replay works with WebSocket turned off.
+**Exit criteria:** no correct proposal is rejected, each mutation type is caught at least 90% of the time, hard rules can't be bulk-accepted, and omissions are listed; on the deployed site, someone who hasn't seen it can click "Try the demo wedding", solve, see why a chosen guest sits where they do, fail a heater and accept the new plan, without help; replay works with WebSocket turned off.
 
 **Checkpoint (Sun ~11 AM):** Phases 0–5 = a complete, winning-quality submission. Everything after this is extra.
 
@@ -400,7 +397,7 @@ Times are budgets, not estimates: if a phase runs 50% over, cut scope inside it.
 3. Seats within each zone (aisle seat for wheelchairs, backs to the wind, couples side by side).
 4. CloudWatch dashboard + X-Ray.
 5. Counterfactual "why not Z3?".
-6. Pasted RSVP lines; optional Bedrock "Suggest" for unreadable spans (off by default).
+6. Pasted RSVP lines through the same propose → check → confirm flow.
 7. Multiple functions (mehendi, sangeet, pheras, reception): each elder warm at every function, friend groups rotate.
 8. Simulated annealing as a visual race; exports (PDF chart, place cards, caterer lists); "maybe" RSVPs with reserve seats; CI with GitHub Actions.
 

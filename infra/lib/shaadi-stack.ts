@@ -11,6 +11,7 @@ import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import * as tasks from "aws-cdk-lib/aws-stepfunctions-tasks";
 import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
 import * as s3 from "aws-cdk-lib/aws-s3";
@@ -205,10 +206,24 @@ export class ShaadiStack extends cdk.Stack {
       architecture: lambda.Architecture.ARM_64,
       memorySize: 1024,
       timeout: cdk.Duration.seconds(29),
-      environment: { ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn, SOLVER_FUNCTION: solverFn.functionName },
+      environment: {
+        ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn, SOLVER_FUNCTION: solverFn.functionName,
+        // Note parser: Claude Sonnet 5 through an India-only inference profile (guest names stay in India).
+        // A second extraction (SHAADI_NL_SECOND) is off: on the eval it added review work without catching more.
+        SHAADI_NL_PRIMARY: "in.anthropic.claude-sonnet-5",
+        SHAADI_NL_REGION: this.region,
+      },
       tracing: lambda.Tracing.ACTIVE,
       logGroup: logGroup("ApiLogs"),
     });
+    // Bedrock: Anthropic models only, through inference profiles (which route to the regions they cover).
+    apiFn.addToRolePolicy(new iam.PolicyStatement({
+      actions: ["bedrock:InvokeModel"],
+      resources: [
+        `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/in.anthropic.*`,
+        "arn:aws:bedrock:*::foundation-model/anthropic.claude-*",
+      ],
+    }));
     table.grantReadWriteData(apiFn);
     bucket.grantReadWrite(apiFn);
     bucket.grantDelete(apiFn);

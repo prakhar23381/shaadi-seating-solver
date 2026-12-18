@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Vikram Sharma",
+   "other_id": "B05",
+   "quote": "Seat Karan apart from Vikram Sharma please.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.75,
+ "usage": {
+  "inputTokens": 3035,
+  "outputTokens": 331
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan Verma",
+   "other_id": "G01",
+   "quote": "Farhan and Rohan Verma go way back; put them together.",
+   "strength": "prefer",
+   "subject_as_written": "Farhan",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.752,
+ "usage": {
+  "inputTokens": 3069,
+  "outputTokens": 286
+ }
+}

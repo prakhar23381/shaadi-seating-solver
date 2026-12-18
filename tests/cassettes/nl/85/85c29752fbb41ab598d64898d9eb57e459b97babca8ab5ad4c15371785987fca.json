@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "nana",
+   "quote": "Nani ko nana ke saath hi bithana.",
+   "strength": "must",
+   "subject_as_written": "Nani",
+   "subject_id": "B04"
+  }
+ ],
+ "seconds": 12.816,
+ "usage": {
+  "inputTokens": 70069,
+  "outputTokens": 923
+ }
+}

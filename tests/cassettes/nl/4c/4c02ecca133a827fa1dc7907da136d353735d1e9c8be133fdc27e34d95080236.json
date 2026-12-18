@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Bhabhi",
+   "other_id": "G06",
+   "quote": "Bhabhi ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 9.619,
+ "usage": {
+  "inputTokens": 3056,
+  "outputTokens": 792
+ }
+}

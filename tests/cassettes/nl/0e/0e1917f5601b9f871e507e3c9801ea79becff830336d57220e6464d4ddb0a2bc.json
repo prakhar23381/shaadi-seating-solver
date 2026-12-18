@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Not with Rohan Mehta.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.877,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 348
+ }
+}

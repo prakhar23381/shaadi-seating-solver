@@ -1,0 +1,29 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "Wheelchair hai"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Savitri Gupta",
+   "other_id": "B08",
+   "quote": "Kamla ji ko Savitri Gupta ke saath bithana",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "Jain khana"
+  }
+ ],
+ "seconds": 4.608,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 535
+ }
+}

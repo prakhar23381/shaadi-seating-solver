@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "age": 80,
+   "kind": "age",
+   "quote": "80 saal ke hain"
+  },
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "asthma hai"
+  }
+ ],
+ "seconds": 6.196,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 673
+ }
+}

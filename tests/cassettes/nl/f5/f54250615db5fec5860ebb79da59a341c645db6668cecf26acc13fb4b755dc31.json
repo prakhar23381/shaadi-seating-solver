@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Karan Verma",
+   "other_id": "G05",
+   "quote": "Vikram Rao prefers to sit close to Karan Verma.",
+   "strength": "prefer",
+   "weight": 2
+  }
+ ],
+ "seconds": 3.649,
+ "usage": {
+  "inputTokens": 3064,
+  "outputTokens": 124
+ }
+}

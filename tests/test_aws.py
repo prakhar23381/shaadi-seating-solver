@@ -334,3 +334,53 @@ def test_pipeline_diagnoses_an_impossible_wedding(aws):
     assert done["status"] == "no_plan" and "Add 1 table." in done["message"]
     assert st.run(eid, run_id)["status"] == "no_plan"
     assert st.meta(eid)["next_plan"] == 1                                 # nothing proposed
+
+
+# ------------------------------------------------------------------------------------------------------------ notes
+def test_note_parse_confirm_and_apply(aws, monkeypatch):
+    from shaadi.nl import ExtractError, Extraction, RawProposal
+    from shaadi.nl.llm import PRIMARY_MODEL, SECOND_MODEL
+    from shaadi_aws import api
+    eid, who = sandbox()
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    me, other = ev["instance"]["guests"][0], next(g for g in ev["instance"]["guests"][1:]
+                                                  if g["rsvp"] != "declined" and len(g["name"].split()) > 1)
+    note = f"{other['name']} ke saath mat bithana."
+
+    class Model:
+        def __init__(self, model, out):
+            self.model, self.out, self.calls = model, out, 0
+
+        def extract(self, n, owner, roster):
+            self.calls += 1
+            if isinstance(self.out, Exception):
+                raise self.out
+            assert set(roster[0]) == {"id", "name", "side", "household"}     # privacy-minimal roster
+            return Extraction(model=self.model, proposals=self.out)
+
+    primary = Model(PRIMARY_MODEL, [RawProposal(kind="apart", quote=note.rstrip("."), other_id=other["id"],
+                                                other_as_written=other["name"], strength="prefer", weight=3)])
+    second = Model("m2", ExtractError("AccessDeniedException"))
+    assert SECOND_MODEL is None                                                  # off by default
+    monkeypatch.setattr(api, "SECOND_MODEL", "m2")                               # but works when configured
+    monkeypatch.setattr(api, "_bedrock", {PRIMARY_MODEL: primary, "m2": second})
+
+    code, out = call("POST", f"/events/{eid}/notes/parse", {"items": [{"guest": me["id"], "note": note}]}, who)
+    assert code == 200, out
+    [res] = out["results"]
+    [p] = res["proposals"]
+    assert p["status"] == "no_issues" and p["action"]["weight"] == -3 and "different tables" in p["text"]
+    assert res["extractors"]["m2"]["ok"] is False
+    assert aws.list_keys(aws.prefix(aws.meta(eid)) + "nl-cache/")               # answer kept with the event
+
+    code, conf = call("POST", f"/events/{eid}/notes/confirm", {"guest": me["id"], "note": note, "accept": [p["id"]]},
+                      who)
+    assert code == 200 and primary.calls == 1                                    # replayed, not asked again
+    [act] = conf["actions"]
+    assert act["source"]["confirmed_by"] and act["source"]["channel"] == "note"
+    code, applied = call("POST", f"/events/{eid}/actions", {"actions": conf["actions"],
+                                                            "expected_version": conf["instance_version"]}, who)
+    assert code == 200 and applied["instance_version"] == conf["instance_version"] + 1
+    assert call("POST", f"/events/{eid}/notes/confirm", {"guest": me["id"], "note": note, "accept": ["zzz"]},
+                who)[0] == 409
+    assert call("POST", f"/events/{eid}/notes/parse", {"items": [{"guest": me["id"]}] * 11}, who)[0] == 400

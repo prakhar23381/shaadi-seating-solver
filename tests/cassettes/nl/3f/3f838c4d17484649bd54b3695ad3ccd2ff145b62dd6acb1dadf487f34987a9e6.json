@@ -1,0 +1,17 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "flag",
+   "quote": "Shagun envelope at the entrance.",
+   "strength": "prefer",
+   "weight": 1
+  }
+ ],
+ "seconds": 2.884,
+ "usage": {
+  "inputTokens": 3031,
+  "outputTokens": 98
+ }
+}

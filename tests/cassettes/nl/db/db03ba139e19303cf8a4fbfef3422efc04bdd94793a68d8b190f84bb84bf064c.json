@@ -1,0 +1,24 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Usha ji ko ghutno mein dard hai, chalne mein dikkat."
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Deepak Kapoor",
+   "other_id": "G09",
+   "quote": "Deepak Kapoor ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.482,
+ "usage": {
+  "inputTokens": 3061,
+  "outputTokens": 579
+ }
+}

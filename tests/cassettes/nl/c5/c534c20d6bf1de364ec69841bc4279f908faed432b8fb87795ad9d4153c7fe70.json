@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Sharma ji",
+   "other_id": "B02",
+   "quote": "Keep me away from Sharma ji.",
+   "strength": "prefer",
+   "subject_as_written": "me",
+   "subject_id": "B01",
+   "weight": 4
+  }
+ ],
+ "seconds": 11.186,
+ "usage": {
+  "inputTokens": 69996,
+  "outputTokens": 809
+ }
+}

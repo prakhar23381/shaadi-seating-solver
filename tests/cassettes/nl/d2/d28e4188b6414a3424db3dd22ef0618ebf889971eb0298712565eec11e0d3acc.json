@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Priya Nair",
+   "other_id": "B12",
+   "quote": "Please seat me with Priya Nair.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.748,
+ "usage": {
+  "inputTokens": 3033,
+  "outputTokens": 259
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Arjun Sharma",
+   "other_id": "B18",
+   "quote": "Sneha can't sit with Arjun Sharma.",
+   "strength": "must"
+  }
+ ],
+ "seconds": 4.877,
+ "usage": {
+  "inputTokens": 3038,
+  "outputTokens": 527
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "pregnant",
+   "kind": "flag",
+   "quote": "Pregnant, 7 months."
+  }
+ ],
+ "seconds": 3.356,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 231
+ }
+}

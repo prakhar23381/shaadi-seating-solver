@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan",
+   "other_id": "G01",
+   "quote": "Put Amit near Rohan.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.992,
+ "usage": {
+  "inputTokens": 3026,
+  "outputTokens": 584
+ }
+}

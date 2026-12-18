@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Manoj Gupta",
+   "other_id": "B09",
+   "quote": "Manoj Gupta से अलग रखना, कभी साथ मत बिठाना।",
+   "strength": "must"
+  }
+ ],
+ "seconds": 4.599,
+ "usage": {
+  "inputTokens": 3053,
+  "outputTokens": 484
+ }
+}

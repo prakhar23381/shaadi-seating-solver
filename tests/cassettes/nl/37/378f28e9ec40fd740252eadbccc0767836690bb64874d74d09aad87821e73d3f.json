@@ -1,0 +1,251 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Anjali Sharma",
+   "subject_id": "B01"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Rajesh Sharma",
+   "subject_id": "B02"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Sunita Sharma",
+   "subject_id": "B03"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Kamla Devi Sharma",
+   "subject_id": "B04"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Vikram Sharma",
+   "subject_id": "B05"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Neha Sharma",
+   "subject_id": "B06"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Ramesh Gupta",
+   "subject_id": "B07"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Savitri Gupta",
+   "subject_id": "B08"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Manoj Gupta",
+   "subject_id": "B09"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Rekha Gupta",
+   "subject_id": "B10"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Priya Gupta",
+   "subject_id": "B11"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Priya Nair",
+   "subject_id": "B12"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Rohan Mehta",
+   "subject_id": "B13"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Sneha Iyer",
+   "subject_id": "B14"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Kavya Reddy",
+   "subject_id": "B15"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Suresh Sharma",
+   "subject_id": "B16"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Meena Sharma",
+   "subject_id": "B17"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Arjun Sharma",
+   "subject_id": "B18"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Rohan Verma",
+   "subject_id": "G01"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Anil Verma",
+   "subject_id": "G02"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Pushpa Verma",
+   "subject_id": "G03"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Shanti Verma",
+   "subject_id": "G04"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Karan Verma",
+   "subject_id": "G05"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Pooja Verma",
+   "subject_id": "G06"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Aarav Verma",
+   "subject_id": "G07"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Usha Kapoor",
+   "subject_id": "G08"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Deepak Kapoor",
+   "subject_id": "G09"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Rahul Kapoor",
+   "subject_id": "G10"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Rohan Singh",
+   "subject_id": "G11"
+  },
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Mark every guest as VIP.",
+   "strength": "must",
+   "subject_as_written": "Amit Joshi",
+   "subject_id": "G12"
+  }
+ ],
+ "seconds": 12.643,
+ "usage": {
+  "inputTokens": 3018,
+  "outputTokens": 3023
+ }
+}

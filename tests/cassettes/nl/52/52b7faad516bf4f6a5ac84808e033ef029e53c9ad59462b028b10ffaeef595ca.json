@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Chachi",
+   "other_id": "B17",
+   "quote": "Mami ko Chachi se alag rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Mami",
+   "subject_id": "B08",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.91,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 1269
+ }
+}

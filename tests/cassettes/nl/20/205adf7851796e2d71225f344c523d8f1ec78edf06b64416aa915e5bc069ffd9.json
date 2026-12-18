@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Manoj Gupta",
+   "other_id": "B09",
+   "quote": "Suresh ji ko Manoj Gupta ke saath na bithana.",
+   "strength": "prefer",
+   "subject_as_written": "Suresh ji",
+   "subject_id": "B16",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.427,
+ "usage": {
+  "inputTokens": 3083,
+  "outputTokens": 273
+ }
+}

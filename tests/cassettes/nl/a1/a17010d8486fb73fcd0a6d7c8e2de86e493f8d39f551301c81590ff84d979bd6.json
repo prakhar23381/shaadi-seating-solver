@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "age": 84,
+   "kind": "age",
+   "quote": "84 years old"
+  },
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "uses a wheelchair"
+  }
+ ],
+ "seconds": 3.643,
+ "usage": {
+  "inputTokens": 3041,
+  "outputTokens": 301
+ }
+}

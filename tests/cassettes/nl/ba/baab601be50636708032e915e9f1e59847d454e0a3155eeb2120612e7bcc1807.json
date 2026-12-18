@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan",
+   "other_id": "B13",
+   "quote": "Sneha ko Rohan ke saath mat bithana.",
+   "strength": "must",
+   "subject_as_written": "Sneha"
+  }
+ ],
+ "seconds": 5.248,
+ "usage": {
+  "inputTokens": 3034,
+  "outputTokens": 697
+ }
+}

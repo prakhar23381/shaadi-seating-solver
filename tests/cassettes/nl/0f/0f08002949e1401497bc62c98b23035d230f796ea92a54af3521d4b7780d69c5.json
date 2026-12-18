@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Deepak Kapoor",
+   "other_id": "G09",
+   "quote": "Usha ji ko Deepak Kapoor ke saath hi bithana.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.178,
+ "usage": {
+  "inputTokens": 3044,
+  "outputTokens": 371
+ }
+}

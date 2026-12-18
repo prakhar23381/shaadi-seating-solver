@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "Amit Joshi se thoda door rakhna",
+   "strength": "prefer",
+   "subject_as_written": "Vikram Rao",
+   "weight": 2
+  }
+ ],
+ "seconds": 4.501,
+ "usage": {
+  "inputTokens": 3044,
+  "outputTokens": 416
+ }
+}

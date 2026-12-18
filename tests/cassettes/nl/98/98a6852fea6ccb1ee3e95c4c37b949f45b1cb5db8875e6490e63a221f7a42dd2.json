@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Bua",
+   "other_id": "G04",
+   "quote": "Bua ke saath mat bithana.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 5.721,
+ "usage": {
+  "inputTokens": 3029,
+  "outputTokens": 742
+ }
+}

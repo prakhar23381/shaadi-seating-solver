@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Meena Sharma",
+   "other_id": "B17",
+   "quote": "Rekha ji Meena Sharma se alag baithengi.",
+   "strength": "prefer",
+   "subject_as_written": "Rekha ji",
+   "subject_id": "B10",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.938,
+ "usage": {
+  "inputTokens": 3070,
+  "outputTokens": 149
+ }
+}

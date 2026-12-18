@@ -1,0 +1,32 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Vegetarian."
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Sneha Iyer",
+   "other_id": "B14",
+   "quote": "With Sneha Iyer.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Not with Rohan Mehta.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.506,
+ "usage": {
+  "inputTokens": 3043,
+  "outputTokens": 481
+ }
+}

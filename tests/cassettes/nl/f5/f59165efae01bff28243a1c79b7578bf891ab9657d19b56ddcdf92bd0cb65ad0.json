@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Meena Sharma",
+   "other_id": "B17",
+   "quote": "Meena Sharma se alag baithengi.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.555,
+ "usage": {
+  "inputTokens": 3039,
+  "outputTokens": 277
+ }
+}

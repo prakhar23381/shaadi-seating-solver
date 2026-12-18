@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "प्रिया नायर",
+   "other_id": "B12",
+   "quote": "प्रिया नायर के साथ बिठाना।",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.846,
+ "usage": {
+  "inputTokens": 3068,
+  "outputTokens": 324
+ }
+}

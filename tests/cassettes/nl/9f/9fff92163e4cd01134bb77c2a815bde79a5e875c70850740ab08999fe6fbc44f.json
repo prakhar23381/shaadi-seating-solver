@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Singh",
+   "other_id": "G11",
+   "quote": "Arjun absolutely must not be anywhere near Rohan Singh.",
+   "strength": "must",
+   "subject_as_written": "Arjun",
+   "weight": 5
+  }
+ ],
+ "seconds": 4.715,
+ "usage": {
+  "inputTokens": 3049,
+  "outputTokens": 321
+ }
+}

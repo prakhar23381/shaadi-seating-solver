@@ -1,0 +1,35 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "Wheelchair hai.",
+   "subject_as_written": "Kamla ji",
+   "subject_id": "B04"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Savitri Gupta",
+   "other_id": "B08",
+   "quote": "Kamla ji ko Savitri Gupta ke saath bithana.",
+   "strength": "prefer",
+   "subject_as_written": "Kamla ji",
+   "subject_id": "B04",
+   "weight": 3
+  },
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "Jain khana.",
+   "subject_as_written": "Kamla ji",
+   "subject_id": "B04"
+  }
+ ],
+ "seconds": 6.604,
+ "usage": {
+  "inputTokens": 3093,
+  "outputTokens": 494
+ }
+}

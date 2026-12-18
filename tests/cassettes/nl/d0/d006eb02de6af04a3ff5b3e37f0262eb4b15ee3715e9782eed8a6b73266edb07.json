@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Vikram Rao",
+   "other_id": "G13",
+   "quote": "Amit ko Vikram Rao se door hi rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Amit",
+   "subject_id": "G12",
+   "weight": 4
+  }
+ ],
+ "seconds": 6.551,
+ "usage": {
+  "inputTokens": 3070,
+  "outputTokens": 427
+ }
+}

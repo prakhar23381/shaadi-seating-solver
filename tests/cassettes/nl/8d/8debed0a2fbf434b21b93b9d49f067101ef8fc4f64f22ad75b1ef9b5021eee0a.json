@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Shanti Verma",
+   "other_id": "G04",
+   "quote": "Shanti Verma के पास बिठाना।",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.537,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 363
+ }
+}

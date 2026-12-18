@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "language",
+   "languages": [
+    "Telugu"
+   ],
+   "quote": "Kavya ki dadi sirf Telugu samajhti hain.",
+   "subject_as_written": "dadi"
+  }
+ ],
+ "seconds": 9.795,
+ "usage": {
+  "inputTokens": 69796,
+  "outputTokens": 564
+ }
+}

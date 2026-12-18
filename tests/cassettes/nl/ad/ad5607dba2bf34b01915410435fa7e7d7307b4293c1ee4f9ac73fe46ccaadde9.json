@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Never put me at the same table as Rohan Mehta.",
+   "strength": "must",
+   "subject_id": "B01"
+  }
+ ],
+ "seconds": 4.731,
+ "usage": {
+  "inputTokens": 3072,
+  "outputTokens": 161
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Chief guest, MLA."
+  }
+ ],
+ "seconds": 4.251,
+ "usage": {
+  "inputTokens": 3027,
+  "outputTokens": 391
+ }
+}

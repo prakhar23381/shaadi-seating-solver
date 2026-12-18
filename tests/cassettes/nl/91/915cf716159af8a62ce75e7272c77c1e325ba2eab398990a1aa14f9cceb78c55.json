@@ -1,0 +1,17 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "Chief guest, MLA.",
+   "subject_as_written": "Chief guest, MLA"
+  }
+ ],
+ "seconds": 4.516,
+ "usage": {
+  "inputTokens": 3055,
+  "outputTokens": 210
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "vip",
+   "kind": "flag",
+   "quote": "VIP, minister's office."
+  }
+ ],
+ "seconds": 3.806,
+ "usage": {
+  "inputTokens": 3029,
+  "outputTokens": 327
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Arjun Sharma",
+   "other_id": "B18",
+   "quote": "I wouldn't mind sitting near Arjun Sharma.",
+   "strength": "prefer",
+   "weight": 2
+  }
+ ],
+ "seconds": 3.931,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 320
+ }
+}

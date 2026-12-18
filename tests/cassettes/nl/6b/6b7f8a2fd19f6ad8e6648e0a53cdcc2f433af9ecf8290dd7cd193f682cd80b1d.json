@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "pregnant",
+   "kind": "flag",
+   "quote": "Pregnant, 7 months."
+  }
+ ],
+ "seconds": 3.649,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 90
+ }
+}

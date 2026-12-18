@@ -1,0 +1,34 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Rajesh ji diabetic hain.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Anil Verma",
+   "other_id": "G02",
+   "quote": "Anil Verma ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Suresh Sharma",
+   "other_id": "B16",
+   "quote": "Suresh Sharma se door.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.508,
+ "usage": {
+  "inputTokens": 3057,
+  "outputTokens": 646
+ }
+}

@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Nani",
+   "quote": "Nani ke paas bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 6.209,
+ "usage": {
+  "inputTokens": 3032,
+  "outputTokens": 866
+ }
+}

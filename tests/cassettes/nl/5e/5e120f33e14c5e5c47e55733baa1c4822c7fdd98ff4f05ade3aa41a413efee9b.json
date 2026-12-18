@@ -1,0 +1,24 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Ayesha Khan",
+   "other_id": "G18",
+   "quote": "Ayesha Khan is my plus one, seat us together.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "diet": "nonveg",
+   "kind": "diet",
+   "quote": "Non veg."
+  }
+ ],
+ "seconds": 7.647,
+ "usage": {
+  "inputTokens": 3073,
+  "outputTokens": 467
+ }
+}

@@ -1,0 +1,27 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Mummy",
+   "other_id": "G08",
+   "quote": "Mummy papa ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "together",
+   "other_as_written": "papa",
+   "other_id": "G09",
+   "quote": "Mummy papa ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.073,
+ "usage": {
+  "inputTokens": 3033,
+  "outputTokens": 653
+ }
+}

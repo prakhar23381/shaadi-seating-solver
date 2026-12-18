@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Kapoor aunty",
+   "other_id": "G08",
+   "quote": "Pooja wants to sit with Kapoor aunty.",
+   "strength": "prefer",
+   "weight": 2
+  }
+ ],
+ "seconds": 5.076,
+ "usage": {
+  "inputTokens": 3066,
+  "outputTokens": 218
+ }
+}

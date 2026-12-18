@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Deepak ji ko sugar hai"
+  },
+  {
+   "age": 63,
+   "kind": "age",
+   "quote": "63 saal ke hain"
+  }
+ ],
+ "seconds": 4.493,
+ "usage": {
+  "inputTokens": 3046,
+  "outputTokens": 401
+ }
+}

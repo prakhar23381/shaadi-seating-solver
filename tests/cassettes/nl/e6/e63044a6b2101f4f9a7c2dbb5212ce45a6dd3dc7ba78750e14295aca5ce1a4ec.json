@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Nana ji ko chalne mein dikkat hai.",
+   "strength": "prefer",
+   "subject_as_written": "Nana ji",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.985,
+ "usage": {
+  "inputTokens": 3038,
+  "outputTokens": 1287
+ }
+}

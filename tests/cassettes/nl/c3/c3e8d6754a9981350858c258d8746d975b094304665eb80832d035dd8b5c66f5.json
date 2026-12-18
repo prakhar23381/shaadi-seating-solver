@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Anil Verma",
+   "other_id": "G02",
+   "quote": "Deepak ji aur Anil Verma ki purani dushmani hai.",
+   "strength": "prefer",
+   "subject_as_written": "Deepak ji",
+   "weight": 4
+  }
+ ],
+ "seconds": 5.919,
+ "usage": {
+  "inputTokens": 3047,
+  "outputTokens": 586
+ }
+}

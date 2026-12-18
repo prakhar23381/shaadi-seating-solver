@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Sharma ji",
+   "other_id": "B02",
+   "quote": "Keep me away from Sharma ji.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.841,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 530
+ }
+}

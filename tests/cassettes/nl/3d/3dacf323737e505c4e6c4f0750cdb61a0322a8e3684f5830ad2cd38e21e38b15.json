@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Farhan Sheikh",
+   "other_id": "G14",
+   "quote": "Rohan Singh ko Farhan Sheikh se alag mat karna, dono saath aaye hain.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 5.127,
+ "usage": {
+  "inputTokens": 3050,
+  "outputTokens": 634
+ }
+}

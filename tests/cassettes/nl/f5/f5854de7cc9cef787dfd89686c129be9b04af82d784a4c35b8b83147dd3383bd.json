@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Ramesh Gupta",
+   "other_id": "B07",
+   "quote": "Rajesh ji ko Ramesh Gupta se door mat rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Rajesh ji",
+   "subject_id": "B02",
+   "weight": 3
+  }
+ ],
+ "seconds": 6.806,
+ "usage": {
+  "inputTokens": 3084,
+  "outputTokens": 419
+ }
+}

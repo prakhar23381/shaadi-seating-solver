@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Mama",
+   "quote": "Mama ke saath bithana.",
+   "strength": "prefer",
+   "subject_as_written": "Anjali",
+   "weight": 3
+  }
+ ],
+ "seconds": 10.068,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 651
+ }
+}

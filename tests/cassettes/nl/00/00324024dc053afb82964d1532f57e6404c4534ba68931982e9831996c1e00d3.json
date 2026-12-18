@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Heart patient hain."
+  }
+ ],
+ "seconds": 3.862,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 259
+ }
+}

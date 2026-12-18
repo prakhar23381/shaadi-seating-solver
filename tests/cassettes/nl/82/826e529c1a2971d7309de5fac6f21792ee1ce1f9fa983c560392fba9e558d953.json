@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "pregnant",
+   "kind": "flag",
+   "quote": "Neha is expecting, due in March.",
+   "subject_as_written": "Neha",
+   "subject_id": "B06"
+  }
+ ],
+ "seconds": 4.174,
+ "usage": {
+  "inputTokens": 3065,
+  "outputTokens": 148
+ }
+}

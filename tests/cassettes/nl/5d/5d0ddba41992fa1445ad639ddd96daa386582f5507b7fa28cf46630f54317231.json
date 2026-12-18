@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Anil Verma",
+   "other_id": "G02",
+   "quote": "Mr Khanna should be seated with Anil Verma.",
+   "strength": "prefer",
+   "subject_as_written": "Mr Khanna",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.934,
+ "usage": {
+  "inputTokens": 3040,
+  "outputTokens": 329
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rajiv Khanna",
+   "other_id": "G16",
+   "quote": "Phupha ji ke saath Rajiv Khanna ko bithana.",
+   "strength": "prefer",
+   "subject_as_written": "Phupha ji",
+   "subject_id": "G09",
+   "weight": 3
+  }
+ ],
+ "seconds": 12.531,
+ "usage": {
+  "inputTokens": 3074,
+  "outputTokens": 981
+ }
+}

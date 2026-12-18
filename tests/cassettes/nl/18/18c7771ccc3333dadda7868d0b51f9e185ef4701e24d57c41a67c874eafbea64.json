@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "Vikram Rao ko Amit Joshi se thoda door rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Vikram Rao",
+   "subject_id": "G13",
+   "weight": 2
+  }
+ ],
+ "seconds": 4.654,
+ "usage": {
+  "inputTokens": 3076,
+  "outputTokens": 219
+ }
+}

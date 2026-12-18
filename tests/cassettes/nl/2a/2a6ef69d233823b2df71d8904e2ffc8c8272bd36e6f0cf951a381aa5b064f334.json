@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "walker",
+   "kind": "flag",
+   "quote": "walks with a stick",
+   "subject_as_written": "Dadi",
+   "subject_id": "G03"
+  }
+ ],
+ "seconds": 8.671,
+ "usage": {
+  "inputTokens": 3061,
+  "outputTokens": 608
+ }
+}

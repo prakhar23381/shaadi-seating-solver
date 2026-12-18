@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "language",
+   "languages": [
+    "Tamil"
+   ],
+   "quote": "Sneha ki mummy sirf Tamil bolti hain.",
+   "subject_as_written": "Sneha ki mummy"
+  }
+ ],
+ "seconds": 8.099,
+ "usage": {
+  "inputTokens": 3073,
+  "outputTokens": 535
+ }
+}

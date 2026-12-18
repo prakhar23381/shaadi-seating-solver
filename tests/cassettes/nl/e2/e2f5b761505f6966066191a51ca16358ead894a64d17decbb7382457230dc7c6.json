@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "मैं व्हीलचेयर पर हूँ।",
+   "subject_as_written": "मैं",
+   "subject_id": "G04"
+  }
+ ],
+ "seconds": 4.343,
+ "usage": {
+  "inputTokens": 3074,
+  "outputTokens": 119
+ }
+}

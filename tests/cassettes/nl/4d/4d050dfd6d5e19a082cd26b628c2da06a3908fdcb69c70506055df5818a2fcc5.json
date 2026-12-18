@@ -1,0 +1,29 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "I'd like to sit near Amit Joshi",
+   "strength": "prefer",
+   "subject_id": "G01",
+   "weight": 2
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Farhan Sheikh",
+   "other_id": "G14",
+   "quote": "and Farhan Sheikh",
+   "strength": "prefer",
+   "subject_id": "G01",
+   "weight": 2
+  }
+ ],
+ "seconds": 4.554,
+ "usage": {
+  "inputTokens": 3079,
+  "outputTokens": 225
+ }
+}

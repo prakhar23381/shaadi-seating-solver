@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Sunita Sharma",
+   "other_id": "B03",
+   "quote": "Meena ji Sunita Sharma ke saath baithna chahti hain.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.565,
+ "usage": {
+  "inputTokens": 3048,
+  "outputTokens": 302
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Ayesha Khan",
+   "other_id": "G18",
+   "quote": "Keep me away from Ayesha Khan.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.347,
+ "usage": {
+  "inputTokens": 3063,
+  "outputTokens": 126
+ }
+}

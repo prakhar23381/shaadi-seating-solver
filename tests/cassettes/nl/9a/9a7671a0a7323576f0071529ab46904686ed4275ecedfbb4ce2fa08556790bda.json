@@ -1,0 +1,28 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan Singh",
+   "other_id": "G11",
+   "quote": "Sunita must sit with Rohan Singh.",
+   "strength": "must",
+   "subject_id": "B03"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Meena Sharma",
+   "other_id": "B17",
+   "quote": "seat me near Meena Sharma",
+   "strength": "prefer",
+   "subject_id": "B03",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.485,
+ "usage": {
+  "inputTokens": 3094,
+  "outputTokens": 319
+ }
+}

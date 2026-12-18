@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Sunita ji shakahari hain.",
+   "subject_as_written": "Sunita ji",
+   "subject_id": "B03"
+  }
+ ],
+ "seconds": 4.533,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 152
+ }
+}

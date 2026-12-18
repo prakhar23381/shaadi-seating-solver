@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Nani ko thand lagti hai, heater ke paas.",
+   "strength": "prefer",
+   "subject_as_written": "Nani",
+   "subject_id": "B04",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.566,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 1126
+ }
+}

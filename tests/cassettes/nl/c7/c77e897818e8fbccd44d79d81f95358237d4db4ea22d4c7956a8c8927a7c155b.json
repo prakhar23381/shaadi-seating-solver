@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Priya",
+   "other_id": "B11",
+   "quote": "Priya with Priya.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.912,
+ "usage": {
+  "inputTokens": 3023,
+  "outputTokens": 729
+ }
+}

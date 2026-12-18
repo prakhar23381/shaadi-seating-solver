@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Arjun Sharma",
+   "other_id": "B18",
+   "quote": "Vikram ko Arjun Sharma ke paas bitha do.",
+   "strength": "prefer",
+   "subject_as_written": "Vikram",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.463,
+ "usage": {
+  "inputTokens": 3040,
+  "outputTokens": 488
+ }
+}

@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rahul Kapoor",
+   "other_id": "G10",
+   "quote": "Karan and Rahul Kapoor are cricket buddies, seat them together.",
+   "strength": "prefer",
+   "subject_id": "G05",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.492,
+ "usage": {
+  "inputTokens": 3081,
+  "outputTokens": 181
+ }
+}

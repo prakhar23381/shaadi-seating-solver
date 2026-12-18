@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Amit Joshy",
+   "other_id": "G12",
+   "quote": "Rohan ko Amit Joshy se door rakhna.",
+   "strength": "prefer",
+   "subject_as_written": "Rohan",
+   "weight": 3
+  }
+ ],
+ "seconds": 8.902,
+ "usage": {
+  "inputTokens": 3073,
+  "outputTokens": 642
+ }
+}

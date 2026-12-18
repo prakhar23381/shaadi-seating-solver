@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Rohan Mehta ke saath kabhi mat bithana.",
+   "strength": "must",
+   "subject_id": "B01"
+  }
+ ],
+ "seconds": 4.22,
+ "usage": {
+  "inputTokens": 3069,
+  "outputTokens": 207
+ }
+}

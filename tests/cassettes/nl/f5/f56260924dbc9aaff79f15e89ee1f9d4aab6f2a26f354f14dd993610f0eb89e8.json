@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Anjali Sharma",
+   "other_id": "B01",
+   "quote": "Rohan Mehta ko Anjali Sharma se bilkul door rakhna.",
+   "strength": "must",
+   "subject_as_written": "Rohan Mehta",
+   "subject_id": "B13"
+  }
+ ],
+ "seconds": 4.57,
+ "usage": {
+  "inputTokens": 3081,
+  "outputTokens": 259
+ }
+}

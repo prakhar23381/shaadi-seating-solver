@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan Verma",
+   "other_id": "G01",
+   "quote": "Farhan and Rohan Verma go way back; put them together.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.329,
+ "usage": {
+  "inputTokens": 3040,
+  "outputTokens": 428
+ }
+}

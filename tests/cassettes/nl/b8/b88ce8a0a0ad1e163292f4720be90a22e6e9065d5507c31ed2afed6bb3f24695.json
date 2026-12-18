@@ -1,0 +1,27 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "Amit Joshi ke saath",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Rohan Mehta ke saath nahi",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.249,
+ "usage": {
+  "inputTokens": 3075,
+  "outputTokens": 276
+ }
+}

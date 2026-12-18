@@ -1,0 +1,35 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Priya Nair",
+   "other_id": "B12",
+   "quote": "Seat me with Priya Nair and Kavya Reddy.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Kavya Reddy",
+   "other_id": "B15",
+   "quote": "Seat me with Priya Nair and Kavya Reddy.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Keep Rohan Mehta away.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.2,
+ "usage": {
+  "inputTokens": 3085,
+  "outputTokens": 291
+ }
+}

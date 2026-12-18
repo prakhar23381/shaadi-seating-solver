@@ -1,0 +1,26 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Pushpa ji veg hain",
+   "subject_as_written": "Pushpa ji",
+   "subject_id": "G03"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Usha Kapoor",
+   "other_id": "G08",
+   "quote": "Usha Kapoor ke paas rakhna",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.236,
+ "usage": {
+  "inputTokens": 3081,
+  "outputTokens": 312
+ }
+}

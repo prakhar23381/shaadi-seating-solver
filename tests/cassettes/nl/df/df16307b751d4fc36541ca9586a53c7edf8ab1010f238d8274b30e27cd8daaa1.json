@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rajiv Khanna",
+   "other_id": "G16",
+   "quote": "Anil ji aur Rajiv Khanna ek table pe hone chahiye.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.302,
+ "usage": {
+  "inputTokens": 3042,
+  "outputTokens": 431
+ }
+}

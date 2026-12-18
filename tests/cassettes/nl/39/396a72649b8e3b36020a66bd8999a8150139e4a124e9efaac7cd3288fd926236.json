@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Ramesh Gupta",
+   "other_id": "B07",
+   "quote": "Rajesh ji ko Ramesh Gupta se door mat rakhna.",
+   "strength": "must",
+   "subject_as_written": "Rajesh ji",
+   "weight": 4
+  }
+ ],
+ "seconds": 5.458,
+ "usage": {
+  "inputTokens": 3045,
+  "outputTokens": 696
+ }
+}

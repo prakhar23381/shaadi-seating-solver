@@ -1,0 +1,25 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "age": 1,
+   "kind": "age",
+   "quote": "Mera beta Aarav sirf 1 saal ka hai.",
+   "subject_as_written": "Aarav",
+   "subject_id": "G07"
+  },
+  {
+   "flag": "infant",
+   "kind": "flag",
+   "quote": "Mera beta Aarav sirf 1 saal ka hai.",
+   "subject_as_written": "Aarav",
+   "subject_id": "G07"
+  }
+ ],
+ "seconds": 5.398,
+ "usage": {
+  "inputTokens": 3040,
+  "outputTokens": 619
+ }
+}

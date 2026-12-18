@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "No problem with Rohan Mehta at my table.",
+   "strength": "prefer",
+   "weight": 1
+  }
+ ],
+ "seconds": 5.557,
+ "usage": {
+  "inputTokens": 3066,
+  "outputTokens": 275
+ }
+}

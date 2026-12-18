@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Savitri Gupta",
+   "other_id": "B08",
+   "quote": "Rekha ji ko Savitri Gupta ke paas hi rakhna, zaroor.",
+   "strength": "must",
+   "subject_as_written": "Rekha ji",
+   "subject_id": "B10"
+  }
+ ],
+ "seconds": 4.814,
+ "usage": {
+  "inputTokens": 3091,
+  "outputTokens": 271
+ }
+}

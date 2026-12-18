@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan Singh",
+   "other_id": "G11",
+   "quote": "Amit must sit with Rohan Singh",
+   "strength": "must",
+   "subject_as_written": "Amit",
+   "weight": 5
+  }
+ ],
+ "seconds": 4.142,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 404
+ }
+}

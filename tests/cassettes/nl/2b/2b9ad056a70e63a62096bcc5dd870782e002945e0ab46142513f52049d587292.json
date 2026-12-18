@@ -1,0 +1,10 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [],
+ "seconds": 3.672,
+ "usage": {
+  "inputTokens": 3057,
+  "outputTokens": 54
+ }
+}

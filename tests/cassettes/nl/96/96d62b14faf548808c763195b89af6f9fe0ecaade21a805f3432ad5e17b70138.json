@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "other_as_written": "",
+   "quote": "Dadi ko thand lagti hai.",
+   "strength": "prefer",
+   "subject_as_written": "Dadi",
+   "subject_id": "G03"
+  }
+ ],
+ "seconds": 5.662,
+ "usage": {
+  "inputTokens": 3033,
+  "outputTokens": 745
+ }
+}

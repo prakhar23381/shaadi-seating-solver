@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "nonveg",
+   "kind": "diet",
+   "quote": "Non veg please."
+  }
+ ],
+ "seconds": 3.776,
+ "usage": {
+  "inputTokens": 3057,
+  "outputTokens": 126
+ }
+}

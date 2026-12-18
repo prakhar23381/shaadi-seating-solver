@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Suresh Sharma",
+   "other_id": "B16",
+   "quote": "Keep Manoj Gupta and Suresh Sharma apart",
+   "strength": "prefer",
+   "subject_as_written": "Manoj Gupta",
+   "subject_id": "B09",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.719,
+ "usage": {
+  "inputTokens": 3048,
+  "outputTokens": 550
+ }
+}

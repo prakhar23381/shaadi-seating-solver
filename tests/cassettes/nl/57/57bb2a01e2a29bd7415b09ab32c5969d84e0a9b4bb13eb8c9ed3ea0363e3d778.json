@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Bhabhi",
+   "other_id": "G06",
+   "quote": "Bhabhi ke saath.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.202,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 640
+ }
+}

@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Neha Sharma",
+   "other_id": "B06",
+   "quote": "Vikram ko Neha Sharma se alag mat karna.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 5.222,
+ "usage": {
+  "inputTokens": 3040,
+  "outputTokens": 622
+ }
+}

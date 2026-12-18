@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Pooja Verma",
+   "other_id": "G06",
+   "quote": "Neha wants to be near Pooja Verma.",
+   "strength": "prefer",
+   "subject_as_written": "Neha",
+   "subject_id": "B06",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.605,
+ "usage": {
+  "inputTokens": 3066,
+  "outputTokens": 184
+ }
+}

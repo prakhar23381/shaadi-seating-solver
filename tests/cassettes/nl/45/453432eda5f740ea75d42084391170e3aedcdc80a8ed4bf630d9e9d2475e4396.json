@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Sanjay Verma",
+   "quote": "Seat me with Sanjay Verma.",
+   "strength": "prefer",
+   "subject_id": "G01",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.903,
+ "usage": {
+  "inputTokens": 3065,
+  "outputTokens": 471
+ }
+}

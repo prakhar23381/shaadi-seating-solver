@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "Nani wheelchair pe hain",
+   "subject_as_written": "Nani",
+   "subject_id": "B04"
+  }
+ ],
+ "seconds": 4.791,
+ "usage": {
+  "inputTokens": 3044,
+  "outputTokens": 453
+ }
+}

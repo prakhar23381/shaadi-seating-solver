@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rahul Kapoor",
+   "other_id": "G10",
+   "quote": "Arjun ko Rahul Kapoor ke saath baithna hai.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.852,
+ "usage": {
+  "inputTokens": 3050,
+  "outputTokens": 360
+ }
+}

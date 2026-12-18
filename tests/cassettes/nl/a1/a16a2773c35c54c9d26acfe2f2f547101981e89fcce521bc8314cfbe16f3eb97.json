@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "मैं व्हीलचेयर पर हूँ।"
+  }
+ ],
+ "seconds": 3.968,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 272
+ }
+}

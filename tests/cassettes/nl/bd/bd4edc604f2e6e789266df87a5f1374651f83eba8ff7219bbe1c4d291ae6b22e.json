@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Kavya Reddy",
+   "other_id": "B15",
+   "quote": "Priya Malhotra ko Kavya Reddy ke saath bithana hai.",
+   "strength": "prefer",
+   "subject_as_written": "Priya Malhotra",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.263,
+ "usage": {
+  "inputTokens": 3041,
+  "outputTokens": 514
+ }
+}

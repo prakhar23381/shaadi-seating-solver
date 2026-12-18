@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rajiv Khanna",
+   "other_id": "G16",
+   "quote": "Rajiv Khanna के पास बिठाना",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.171,
+ "usage": {
+  "inputTokens": 3031,
+  "outputTokens": 356
+ }
+}

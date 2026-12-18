@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Nana ji",
+   "quote": "Nana ji ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 7.246,
+ "usage": {
+  "inputTokens": 3067,
+  "outputTokens": 454
+ }
+}

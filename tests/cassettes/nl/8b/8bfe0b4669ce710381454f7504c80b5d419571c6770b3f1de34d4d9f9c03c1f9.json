@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Ramesh Gupta",
+   "other_id": "B07",
+   "quote": "Ramesh Gupta ke saath zaroor bithana",
+   "strength": "must",
+   "weight": 5
+  }
+ ],
+ "seconds": 4.524,
+ "usage": {
+  "inputTokens": 3048,
+  "outputTokens": 463
+ }
+}

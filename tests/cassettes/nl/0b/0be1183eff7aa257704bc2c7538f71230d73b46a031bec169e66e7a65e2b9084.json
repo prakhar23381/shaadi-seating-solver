@@ -1,0 +1,17 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "walker",
+   "kind": "flag",
+   "quote": "Nana ji ko chalne mein dikkat hai.",
+   "subject_as_written": "Nana ji"
+  }
+ ],
+ "seconds": 16.349,
+ "usage": {
+  "inputTokens": 3072,
+  "outputTokens": 1386
+ }
+}

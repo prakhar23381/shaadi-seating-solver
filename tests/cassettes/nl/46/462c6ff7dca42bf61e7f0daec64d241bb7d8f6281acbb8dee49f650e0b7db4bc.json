@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "wheelchair",
+   "kind": "flag",
+   "quote": "Wheelchair user.",
+   "subject_as_written": "Kamla Devi Sharma",
+   "subject_id": "B04"
+  }
+ ],
+ "seconds": 3.701,
+ "usage": {
+  "inputTokens": 3061,
+  "outputTokens": 143
+ }
+}

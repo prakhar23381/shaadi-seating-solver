@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Suresh Sharma",
+   "other_id": "B16",
+   "quote": "Keep Manoj Gupta and Suresh Sharma apart, they argue about property.",
+   "strength": "prefer",
+   "subject_id": "B09",
+   "weight": 4
+  }
+ ],
+ "seconds": 3.612,
+ "usage": {
+  "inputTokens": 3081,
+  "outputTokens": 143
+ }
+}

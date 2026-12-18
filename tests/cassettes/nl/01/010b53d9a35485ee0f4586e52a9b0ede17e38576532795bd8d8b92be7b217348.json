@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Mummy",
+   "other_id": "B10",
+   "quote": "Mummy ke saath bithana",
+   "strength": "prefer",
+   "subject_as_written": "Priya Gupta",
+   "weight": 4
+  }
+ ],
+ "seconds": 9.467,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 715
+ }
+}

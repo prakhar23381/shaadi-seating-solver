@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rohan",
+   "other_id": "G01",
+   "quote": "Put Amit near Rohan.",
+   "strength": "prefer",
+   "subject_id": "G12",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.284,
+ "usage": {
+  "inputTokens": 3058,
+  "outputTokens": 291
+ }
+}

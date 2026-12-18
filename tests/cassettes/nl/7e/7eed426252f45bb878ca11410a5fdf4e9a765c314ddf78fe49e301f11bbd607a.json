@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Farhaan Sheikh",
+   "other_id": "G14",
+   "quote": "Farhaan Sheikh ke saath bithana",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.635,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 481
+ }
+}

@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Nani",
+   "other_id": "B08",
+   "quote": "Nani ke paas bithana.",
+   "strength": "prefer",
+   "subject_as_written": "owner",
+   "subject_id": "B01",
+   "weight": 3
+  }
+ ],
+ "seconds": 8.803,
+ "usage": {
+  "inputTokens": 3057,
+  "outputTokens": 640
+ }
+}

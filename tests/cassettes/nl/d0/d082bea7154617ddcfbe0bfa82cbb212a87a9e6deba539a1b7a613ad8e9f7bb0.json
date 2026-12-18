@@ -1,0 +1,24 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "Manoj ji Jain hain."
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Suresh Sharma",
+   "other_id": "B16",
+   "quote": "Suresh Sharma se door.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.301,
+ "usage": {
+  "inputTokens": 3046,
+  "outputTokens": 476
+ }
+}

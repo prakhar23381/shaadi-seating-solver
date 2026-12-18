@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Bua",
+   "other_id": "G06",
+   "quote": "Bua ke saath mat bithana.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 13.79,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 974
+ }
+}

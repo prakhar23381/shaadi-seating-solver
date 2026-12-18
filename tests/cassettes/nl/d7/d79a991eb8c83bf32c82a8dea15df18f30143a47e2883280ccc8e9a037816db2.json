@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Arjun",
+   "other_id": "B18",
+   "quote": "Vicky ko Arjun ke saath bithao.",
+   "strength": "prefer",
+   "subject_as_written": "Vicky",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.756,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 354
+ }
+}

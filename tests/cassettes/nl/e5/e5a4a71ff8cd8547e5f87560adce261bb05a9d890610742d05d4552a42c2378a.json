@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Amit Joshi",
+   "other_id": "G12",
+   "quote": "Farhan isn't close to Amit Joshi anymore, keep them apart.",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.073,
+ "usage": {
+  "inputTokens": 3044,
+  "outputTokens": 370
+ }
+}

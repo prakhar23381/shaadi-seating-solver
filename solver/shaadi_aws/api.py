@@ -16,6 +16,8 @@
   GET    /events/{id}/plans/{v}                 one plan: assignment, objective, diff, manifest
   POST   /events/{id}/plans/{v}/accept|reject|rollback|reproduce
   GET    /events/{id}/why/{guest}?not=Z&version=v   explanation
+  POST   /events/{id}/notes/parse               propose rules from guests' notes {items: [{guest, note?}]} (<= 10)
+  POST   /events/{id}/notes/confirm             accepted proposals -> actions {guest, note?, accept: [ids]}
   POST   /warm                                  wake the solver container (cold starts)
 """
 from __future__ import annotations
@@ -35,12 +37,18 @@ from shaadi.canonical import instance_hash
 from shaadi.explain import why_here, why_not
 from shaadi.generator import GenConfig, generate
 from shaadi.model import Instance, Plan
+from shaadi.nl import BedrockExtractor, Cached, parse_note
+from shaadi.nl import confirm as confirm_note
+from shaadi.nl.llm import PRIMARY_MODEL, SECOND_MODEL
+from shaadi.resolve import NameIndex
 from shaadi.plans import diff
 from shaadi.sheet import import_sheet
 
 from .store import Conflict, NotFound, Store
 
 MAX_GUESTS = 1500
+MAX_NOTES = 10                 # per request: two model calls per note must fit API Gateway's 29 s
+MAX_NOTE_CHARS = 2000
 DEFAULT_SEEDS = [1, 2, 3]
 DEMO_SEED, DEMO_GUESTS = 2026, 150
 
@@ -358,6 +366,87 @@ def why(who, body, query, eid, guest):
     if query.get("not"):
         return {"version": v, "why_not": why_not(inst, plan, guest, query["not"]).model_dump()}
     return {"version": v, "why_here": why_here(inst, plan, guest).model_dump()}
+
+
+# ------------------------------------------------------------------------------------------------------------ notes
+class S3Cache:
+    """Model answers, kept with the event (deleted with it) so a parse can be replayed exactly."""
+
+    def __init__(self, meta: dict):
+        self.prefix = store().prefix(meta) + "nl-cache/"
+
+    def get(self, key: str):
+        try:
+            return store().get_json(self.prefix + key + ".json")
+        except NotFound:
+            return None
+
+    def put(self, key: str, value: dict) -> None:
+        store().put_json(self.prefix + key + ".json", value)
+
+
+_bedrock = {}
+
+
+def _extractor(meta: dict, model: str) -> Cached:
+    if model not in _bedrock:
+        _bedrock[model] = BedrockExtractor(model)
+    return Cached(_bedrock[model], S3Cache(meta), model=model)
+
+
+def _note_items(body: dict, inst: Instance) -> list[tuple[str, str]]:
+    items = body.get("items") or []
+    if not isinstance(items, list) or not 1 <= len(items) <= MAX_NOTES:
+        raise HttpError(400, f"send 1 to {MAX_NOTES} items")
+    gmap = {g.id: g for g in inst.guests}
+    out = []
+    for it in items:
+        gid = str(it.get("guest", ""))
+        if gid not in gmap:
+            raise HttpError(404, f"no guest {gid}")
+        note = it.get("note")
+        note = gmap[gid].notes if note is None else str(note)
+        if len(note) > MAX_NOTE_CHARS:
+            raise HttpError(413, f"notes are limited to {MAX_NOTE_CHARS} characters")
+        out.append((gid, note))
+    return out
+
+
+def _parse_all(meta: dict, inst: Instance, items: list[tuple[str, str]]) -> list:
+    from concurrent.futures import ThreadPoolExecutor
+    index = NameIndex(inst.guests)
+    primary = _extractor(meta, PRIMARY_MODEL)
+    second = _extractor(meta, SECOND_MODEL) if SECOND_MODEL else None
+    with ThreadPoolExecutor(max_workers=5) as pool:
+        return list(pool.map(lambda it: parse_note(it[1], it[0], inst.guests, primary, second=second, index=index),
+                             items))
+
+
+@route("POST", "/events/{eid}/notes/parse")
+def parse_notes(who, body, query, eid):
+    meta = _event(eid, who)
+    inst = store().instance(meta)
+    res = _parse_all(meta, inst, _note_items(body, inst))
+    return {"instance_version": meta["instance_version"], "results": [r.to_json() for r in res]}
+
+
+@route("POST", "/events/{eid}/notes/confirm")
+def confirm_notes(who, body, query, eid):
+    """Re-parses the note (replayed from the cache, so the same proposals and ids) and returns the accepted ones as
+    actions for POST /actions. Proposals the checks rejected can't be accepted."""
+    meta = _event(eid, who)
+    inst = store().instance(meta)
+    [(gid, note)] = _note_items({"items": [{"guest": body.get("guest"), "note": body.get("note")}]}, inst)
+    [res] = _parse_all(meta, inst, [(gid, note)])
+    accept = [str(x) for x in body.get("accept") or []]
+    try:
+        acts = confirm_note(res, accept, by=who.get("principal") or who.get("kind", "?"))
+    except KeyError as e:
+        raise HttpError(409, f"{e.args[0]}: the note was parsed differently this time; review it again")
+    except ValueError as e:
+        raise HttpError(422, str(e))
+    return {"actions": [json.loads(a.model_dump_json()) for a in acts],
+            "instance_version": meta["instance_version"]}
 
 
 @route("POST", "/warm")

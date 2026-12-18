@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rekha Gupta",
+   "other_id": "B10",
+   "quote": "Please don't seat Sunita near Rekha Gupta.",
+   "strength": "prefer",
+   "subject_as_written": "Sunita",
+   "weight": 4
+  }
+ ],
+ "seconds": 4.804,
+ "usage": {
+  "inputTokens": 3036,
+  "outputTokens": 491
+ }
+}

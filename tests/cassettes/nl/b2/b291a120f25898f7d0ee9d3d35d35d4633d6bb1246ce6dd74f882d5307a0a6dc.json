@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Dadi",
+   "other_id": "G03",
+   "quote": "Dadi ke paas bithana",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 6.524,
+ "usage": {
+  "inputTokens": 3041,
+  "outputTokens": 876
+ }
+}

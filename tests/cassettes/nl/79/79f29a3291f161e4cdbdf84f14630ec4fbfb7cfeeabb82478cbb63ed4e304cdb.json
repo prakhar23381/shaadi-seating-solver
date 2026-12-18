@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Sunita ji shakahari hain."
+  }
+ ],
+ "seconds": 3.877,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 259
+ }
+}

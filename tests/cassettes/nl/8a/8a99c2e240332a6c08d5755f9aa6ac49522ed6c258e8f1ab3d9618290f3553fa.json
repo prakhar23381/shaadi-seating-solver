@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "मैं जैन खाना खाता हूँ।"
+  }
+ ],
+ "seconds": 3.494,
+ "usage": {
+  "inputTokens": 3038,
+  "outputTokens": 216
+ }
+}

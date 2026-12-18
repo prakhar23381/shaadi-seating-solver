@@ -1,0 +1,34 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Vegetarian.",
+   "subject_as_written": "Priya Nair",
+   "subject_id": "B12"
+  },
+  {
+   "kind": "together",
+   "other_as_written": "Sneha Iyer",
+   "other_id": "B14",
+   "quote": "With Sneha Iyer.",
+   "strength": "prefer",
+   "weight": 3
+  },
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Not with Rohan Mehta.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.203,
+ "usage": {
+  "inputTokens": 3077,
+  "outputTokens": 362
+ }
+}

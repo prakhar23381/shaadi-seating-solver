@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Deepak Kapoor",
+   "other_id": "G09",
+   "quote": "Not near Deepak Kapoor please.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.491,
+ "usage": {
+  "inputTokens": 3032,
+  "outputTokens": 300
+ }
+}

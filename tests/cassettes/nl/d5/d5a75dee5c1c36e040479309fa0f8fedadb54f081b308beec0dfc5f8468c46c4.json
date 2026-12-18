@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "language",
+   "languages": [
+    "Tamil"
+   ],
+   "quote": "Speaks only Tamil.",
+   "subject_as_written": "Sneha Iyer",
+   "subject_id": "B14"
+  }
+ ],
+ "seconds": 4.022,
+ "usage": {
+  "inputTokens": 3056,
+  "outputTokens": 130
+ }
+}

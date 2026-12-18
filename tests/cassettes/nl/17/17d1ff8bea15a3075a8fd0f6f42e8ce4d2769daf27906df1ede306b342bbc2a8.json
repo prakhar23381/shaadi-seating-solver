@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Dadi",
+   "other_id": "B04",
+   "quote": "Dadi ke saath bithana.",
+   "strength": "prefer",
+   "subject_as_written": "",
+   "weight": 2
+  }
+ ],
+ "seconds": 7.804,
+ "usage": {
+  "inputTokens": 3064,
+  "outputTokens": 476
+ }
+}

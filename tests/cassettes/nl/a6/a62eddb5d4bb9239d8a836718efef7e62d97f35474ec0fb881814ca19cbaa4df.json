@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Rohan Mehta",
+   "other_id": "B13",
+   "quote": "Rohan Mehta ke saath nahi.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.9,
+ "usage": {
+  "inputTokens": 3035,
+  "outputTokens": 336
+ }
+}

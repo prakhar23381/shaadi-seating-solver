@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Bhaiya",
+   "other_id": "G02",
+   "quote": "Bhaiya ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.561,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 515
+ }
+}

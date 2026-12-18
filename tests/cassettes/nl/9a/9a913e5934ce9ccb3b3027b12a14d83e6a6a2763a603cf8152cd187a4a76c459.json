@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Nana ji",
+   "quote": "Nana ji ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.886,
+ "usage": {
+  "inputTokens": 3033,
+  "outputTokens": 778
+ }
+}

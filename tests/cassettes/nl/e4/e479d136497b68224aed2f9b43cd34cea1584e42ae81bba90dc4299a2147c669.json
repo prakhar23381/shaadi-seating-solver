@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Vegetarian."
+  }
+ ],
+ "seconds": 3.239,
+ "usage": {
+  "inputTokens": 3020,
+  "outputTokens": 211
+ }
+}

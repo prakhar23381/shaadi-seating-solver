@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "diet": "veg",
+   "kind": "diet",
+   "quote": "Vegetarian.",
+   "subject_as_written": "Amit Joshi",
+   "subject_id": "G12"
+  }
+ ],
+ "seconds": 3.686,
+ "usage": {
+  "inputTokens": 3055,
+  "outputTokens": 130
+ }
+}

@@ -1,0 +1,16 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "diet": "jain",
+   "kind": "diet",
+   "quote": "Pure Jain, no onion garlic."
+  }
+ ],
+ "seconds": 3.861,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 367
+ }
+}

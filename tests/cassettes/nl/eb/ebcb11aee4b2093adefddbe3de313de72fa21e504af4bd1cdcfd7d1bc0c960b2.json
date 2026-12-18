@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Mummy",
+   "other_id": "B08",
+   "quote": "Mummy ke saath bithana.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.936,
+ "usage": {
+  "inputTokens": 3034,
+  "outputTokens": 543
+ }
+}

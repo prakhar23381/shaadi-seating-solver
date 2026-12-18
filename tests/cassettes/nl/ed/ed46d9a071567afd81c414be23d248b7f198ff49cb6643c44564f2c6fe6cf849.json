@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Sanjay Verma",
+   "quote": "Seat me with Sanjay Verma.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.508,
+ "usage": {
+  "inputTokens": 3028,
+  "outputTokens": 580
+ }
+}

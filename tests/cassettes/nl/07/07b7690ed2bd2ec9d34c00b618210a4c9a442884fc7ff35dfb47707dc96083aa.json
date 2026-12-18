@@ -1,0 +1,27 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Dadi",
+   "other_id": "G03",
+   "quote": "Dadi ke saath bithana, unka khayal rakhna hai.",
+   "strength": "prefer",
+   "subject_as_written": "Karan",
+   "weight": 4
+  },
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "other_as_written": "Dadi",
+   "quote": "unka khayal rakhna hai",
+   "subject_id": "G03"
+  }
+ ],
+ "seconds": 10.821,
+ "usage": {
+  "inputTokens": 3073,
+  "outputTokens": 841
+ }
+}

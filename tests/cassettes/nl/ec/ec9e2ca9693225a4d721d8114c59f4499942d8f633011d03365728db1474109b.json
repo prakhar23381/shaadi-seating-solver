@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Suresh Sharma",
+   "other_id": "B16",
+   "quote": "Suresh Sharma se door rakhna",
+   "strength": "prefer",
+   "weight": 4
+  }
+ ],
+ "seconds": 3.118,
+ "usage": {
+  "inputTokens": 3040,
+  "outputTokens": 125
+ }
+}

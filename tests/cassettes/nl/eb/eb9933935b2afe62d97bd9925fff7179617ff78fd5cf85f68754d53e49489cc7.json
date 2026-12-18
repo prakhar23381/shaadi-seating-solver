@@ -1,0 +1,21 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Dadi",
+   "other_id": "G03",
+   "quote": "Dadi ke saath bithana",
+   "strength": "prefer",
+   "subject_as_written": "Karan Verma",
+   "subject_id": "G05",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.113,
+ "usage": {
+  "inputTokens": 3037,
+  "outputTokens": 612
+ }
+}

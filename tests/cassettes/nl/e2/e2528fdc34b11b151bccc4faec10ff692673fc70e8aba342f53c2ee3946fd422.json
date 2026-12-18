@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Kavya Reddy",
+   "other_id": "B15",
+   "quote": "Seat me next to Kavya Reddy if possible.",
+   "strength": "prefer",
+   "weight": 2
+  }
+ ],
+ "seconds": 3.955,
+ "usage": {
+  "inputTokens": 3067,
+  "outputTokens": 164
+ }
+}

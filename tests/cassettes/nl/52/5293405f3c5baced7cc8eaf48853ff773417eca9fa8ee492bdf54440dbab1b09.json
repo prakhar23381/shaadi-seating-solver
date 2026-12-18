@@ -1,0 +1,18 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "flag": "infant",
+   "kind": "flag",
+   "quote": "Coming with our baby Aarav.",
+   "subject_as_written": "baby Aarav",
+   "subject_id": "G07"
+  }
+ ],
+ "seconds": 4.195,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 424
+ }
+}

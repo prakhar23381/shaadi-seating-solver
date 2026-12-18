@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "apart",
+   "other_as_written": "Deepak Kapoor",
+   "other_id": "G09",
+   "quote": "Not near Deepak Kapoor please.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 4.559,
+ "usage": {
+  "inputTokens": 3062,
+  "outputTokens": 187
+ }
+}

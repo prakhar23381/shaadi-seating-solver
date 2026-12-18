@@ -1,0 +1,25 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "flag": "health_sensitive",
+   "kind": "flag",
+   "quote": "Deepak ji ko sugar hai",
+   "subject_as_written": "Deepak ji",
+   "subject_id": "G09"
+  },
+  {
+   "age": 63,
+   "kind": "age",
+   "quote": "63 saal ke hain",
+   "subject_as_written": "Deepak ji",
+   "subject_id": "G09"
+  }
+ ],
+ "seconds": 4.969,
+ "usage": {
+  "inputTokens": 3082,
+  "outputTokens": 230
+ }
+}

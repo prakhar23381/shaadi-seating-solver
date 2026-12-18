@@ -1,0 +1,20 @@
+{
+ "invalid": [],
+ "model": "cli:claude-sonnet-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Rajiv Khanna",
+   "other_id": "G16",
+   "quote": "Rajiv Khanna के पास बिठाना।",
+   "strength": "prefer",
+   "subject_as_written": "",
+   "weight": 3
+  }
+ ],
+ "seconds": 5.365,
+ "usage": {
+  "inputTokens": 3067,
+  "outputTokens": 246
+ }
+}

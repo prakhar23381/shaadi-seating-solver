@@ -1,0 +1,19 @@
+{
+ "invalid": [],
+ "model": "cli:claude-haiku-5-5",
+ "proposals": [
+  {
+   "kind": "together",
+   "other_as_written": "Vikram",
+   "other_id": "G13",
+   "quote": "Pooja wants to sit with Vikram.",
+   "strength": "prefer",
+   "weight": 3
+  }
+ ],
+ "seconds": 3.838,
+ "usage": {
+  "inputTokens": 3030,
+  "outputTokens": 377
+ }
+}
