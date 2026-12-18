@@ -18,6 +18,7 @@
   GET    /events/{id}/why/{guest}?not=Z&version=v   explanation
   POST   /events/{id}/notes/parse               propose rules from guests' notes {items: [{guest, note?}]} (<= 10)
   POST   /events/{id}/notes/confirm             accepted proposals -> actions {guest, note?, accept: [ids]}
+  POST   /events/{id}/layout                    place tables + heaters {venue, layout, save?, expected_version?}
   POST   /warm                                  wake the solver container (cold starts)
 """
 from __future__ import annotations
@@ -35,8 +36,9 @@ from pydantic import ValidationError
 from shaadi.actions import ActionList, AddGuests, apply_actions
 from shaadi.canonical import instance_hash
 from shaadi.explain import why_here, why_not
-from shaadi.generator import GenConfig, generate
-from shaadi.model import Instance, Plan
+from shaadi.demo import demo_instance
+from shaadi.layout import layout_report
+from shaadi.model import Instance, LayoutSpec, Plan, Venue
 from shaadi.nl import BedrockExtractor, Cached, parse_note
 from shaadi.nl import confirm as confirm_note
 from shaadi.nl.llm import PRIMARY_MODEL, SECOND_MODEL
@@ -50,7 +52,6 @@ MAX_GUESTS = 1500
 MAX_NOTES = 10                 # per request: two model calls per note must fit API Gateway's 29 s
 MAX_NOTE_CHARS = 2000
 DEFAULT_SEEDS = [1, 2, 3]
-DEMO_SEED, DEMO_GUESTS = 2026, 150
 
 _store: Store | None = None
 _sfn = None
@@ -149,8 +150,7 @@ def _plan_public(p: dict) -> dict:
 # ----------------------------------------------------------------------------------------------------------- events
 @route("POST", "/sandbox")
 def create_sandbox(who, body, query):
-    inst = generate(DEMO_SEED, GenConfig(guests=DEMO_GUESTS))
-    inst = inst.model_copy(update={"event_name": "Demo wedding: Sharma × Verma"})
+    inst = demo_instance()                            # the measured lawn, laid out (same as the website's replay)
     meta = store().create_event("Demo wedding: Sharma × Verma", inst, sandbox=True)
     token = store().create_sandbox_token(meta)
     return {"token": token, "event_id": meta["id"], "expires_at": meta["expires_at"]}
@@ -447,6 +447,34 @@ def confirm_notes(who, body, query, eid):
         raise HttpError(422, str(e))
     return {"actions": [json.loads(a.model_dump_json()) for a in acts],
             "instance_version": meta["instance_version"]}
+
+
+MAX_LANDMARKS, MAX_AREAS, MAX_TABLE_TYPES = 60, 30, 8
+
+
+@route("POST", "/events/{eid}/layout")
+def post_layout(who, body, query, eid):
+    """Place tables and heaters for this wedding's guests in the venue sent (its tables, if any, are replaced). With
+    save=true and a usable layout, the laid-out venue becomes the next instance version (optimistic lock)."""
+    meta = _event(eid, who)
+    venue = Venue.model_validate(body.get("venue") or {})
+    spec = LayoutSpec.model_validate(body.get("layout") or {})
+    if len(venue.landmarks) > MAX_LANDMARKS or len(venue.areas) > MAX_AREAS or len(spec.table_types) > MAX_TABLE_TYPES:
+        raise HttpError(413, f"at most {MAX_LANDMARKS} items, {MAX_AREAS} areas and {MAX_TABLE_TYPES} table types")
+    # The floor-plan image stays in the browser; tables (and heaters, if the solver places them) are recomputed.
+    venue = venue.model_copy(update={"backdrop": None, "zones": [],
+                                     "heaters": venue.heaters if spec.heaters_available is None else []})
+    inst = store().instance(meta)
+    inst = inst.model_copy(update={"venue": venue, "layout": spec})
+    out, report = layout_report(inst, run_id=f"layout-{eid}")
+    report["instance_version"] = meta["instance_version"]
+    if body.get("save"):
+        if report["status"] != "ok" or not (report["check"] or {}).get("ok"):
+            raise HttpError(422, "this layout can't be saved: " + report["message"], layout=report)
+        expected = int(body.get("expected_version", meta["instance_version"]))
+        report["instance_version"] = store().update_instance(eid, expected, out)["instance_version"]
+        report["instance_hash"] = instance_hash(out)
+    return report
 
 
 @route("POST", "/warm")

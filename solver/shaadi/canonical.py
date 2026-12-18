@@ -34,7 +34,8 @@ def canonicalize(inst: Instance) -> Instance:
         "venue": v.model_copy(update={
             "zones": sorted(v.zones, key=lambda z: z.id),
             "heaters": sorted(v.heaters, key=lambda h: h.id),
-            "landmarks": sorted(v.landmarks, key=lambda l: (l.kind, l.x, l.y)),
+            "landmarks": sorted(v.landmarks, key=lambda l: (l.kind, l.x, l.y, l.w, l.h, l.name)),
+            "areas": sorted(v.areas, key=lambda a: (a.kind, a.x, a.y, a.w, a.h, a.name)),
         }),
     })
 
@@ -46,9 +47,21 @@ def decision_view(inst: Instance) -> dict[str, Any]:
         "guests": [g.model_dump(include={"id", "side", "household", "age", "flags", "diet", "languages", "rsvp",
                                          "plus_one_of", "pinned_zone"}) for g in c.guests],
         "relations": [r.model_dump(include={"a", "b", "kind", "weight"}) for r in c.relations],
-        "venue": c.venue.model_dump(exclude={"zones": {"__all__": {"name"}}}),
+        "venue": _venue_view(c),
         "settings": c.settings.model_dump(),
     }
+
+
+def _venue_view(c: Instance) -> dict[str, Any]:
+    """The venue as the seating solver sees it. Drawing-only fields (room size, table sizes, the backdrop, names) are
+    left out, and a point landmark is written as before, so adding them never changes an older instance's hash."""
+    v = c.venue.model_dump(include={"zones", "heaters", "landmarks", "wind"},
+                           exclude={"zones": {"__all__": {"name", "w", "h", "rot"}}})
+    for lm in v["landmarks"]:
+        lm.pop("name", None)
+        if lm["w"] == 0 and lm["h"] == 0:
+            del lm["w"], lm["h"]
+    return v
 
 
 def stable_json(obj: Any) -> str:

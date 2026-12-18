@@ -24,4 +24,5 @@ include = ["shaadi*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-markers = ["slow: long-running tests (benchmarks, large instances)"]
+markers = ["slow: long-running tests (benchmarks, large instances); run with: pytest -m slow"]
+addopts = "-m 'not slow'"

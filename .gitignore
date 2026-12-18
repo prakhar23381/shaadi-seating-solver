@@ -17,3 +17,6 @@ runs/
 .env.*
 !.env.example
 .DS_Store
+
+# third-party site screenshots used as design references (not ours to publish)
+docs/design/refs/

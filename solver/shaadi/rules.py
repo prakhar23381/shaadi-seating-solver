@@ -50,9 +50,12 @@ def dist2(ax: int, ay: int, bx: int, by: int) -> int:
 
 
 def isqrt_dist(z: Zone, lm: Landmark) -> int:
-    """Integer distance (floor), exact on every machine."""
+    """Integer distance (floor) from a zone's centre to the nearest edge of a landmark, exact on every machine.
+    Worked in half-decimetres so a rectangle's edges are whole numbers; a point landmark gives the plain distance."""
     from math import isqrt
-    return isqrt(dist2(z.x, z.y, lm.x, lm.y))
+    dx = max(abs(2 * (z.x - lm.x)) - lm.w, 0)
+    dy = max(abs(2 * (z.y - lm.y)) - lm.h, 0)
+    return isqrt(dx * dx + dy * dy) // 2
 
 
 def nearest(z: Zone, landmarks: list[Landmark], kind: str) -> int | None:

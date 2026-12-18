@@ -1,40 +1,45 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import Landing from "./components/Landing";
+import Planner from "./components/Planner";
+import VenueEditor from "./components/VenueEditor";
+import { buildModel, lastPass } from "./lib/plan";
+import { frames as toFrames, parseJsonl } from "./lib/replay";
+import type { Instance, SolverEvent } from "./lib/types";
 
-type Health = { ok: boolean; dynamodb: boolean; s3: boolean; request_id: string };
-
-const API_URL = import.meta.env.VITE_API_URL as string | undefined;
+function useRoute(): [string, (r: string) => void] {
+  const [route, setRoute] = useState(() => window.location.hash.replace(/^#\/?/, "").split("?")[0]);
+  useEffect(() => {
+    const on = () => setRoute(window.location.hash.replace(/^#\/?/, "").split("?")[0]);
+    window.addEventListener("hashchange", on);
+    return () => window.removeEventListener("hashchange", on);
+  }, []);
+  return [route, (r) => { window.location.hash = r ? `/${r}` : ""; window.scrollTo(0, 0); }];
+}
 
 export default function App() {
-  const [health, setHealth] = useState<Health | null>(null);
+  const [data, setData] = useState<{ instance: Instance; events: SolverEvent[] } | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [route, go] = useRoute();
 
   useEffect(() => {
-    if (!API_URL) {
-      setError("VITE_API_URL is not set");
-      return;
-    }
-    fetch(`${API_URL}/health`)
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`))))
-      .then(setHealth)
-      .catch((e: Error) => setError(e.message));
+    Promise.all([
+      fetch("/demo/instance.json").then((r) => r.json() as Promise<Instance>),
+      fetch("/demo/run.jsonl").then((r) => r.text()).then(parseJsonl),
+    ])
+      .then(([instance, events]) => setData({ instance, events: lastPass(events) }))
+      .catch((e: Error) => setError(`The demo wedding didn't load (${e.message}). Reload the page to try again.`));
   }, []);
 
-  return (
-    <main>
-      <h1>Shaadi Seating Solver</h1>
-      <p>Warm seats for the people who need them most. Coming together for Winter Hacks 2026.</p>
-      <section aria-live="polite">
-        <h2>Backend status</h2>
-        {health && (
-          <p>
-            Connected: DynamoDB {health.dynamodb ? "ok" : "failed"}, S3 {health.s3 ? "ok" : "failed"}
-            <br />
-            <small>Lambda request {health.request_id}</small>
-          </p>
-        )}
-        {error && <p>Not connected yet ({error}).</p>}
-        {!health && !error && <p>Checking…</p>}
-      </section>
-    </main>
-  );
+  const model = useMemo(() => (data ? buildModel(data.instance) : null), [data]);
+  const fr = useMemo(() => (data ? toFrames(data.events) : []), [data]);
+
+  if (error) return <p className="load-error">{error}</p>;
+  if (!data || !model) return <div className="loading" aria-busy="true" />;
+  if (route === "venue") {
+    return <VenueEditor instance={data.instance} onHome={() => go("")} onSeating={() => go("plan")}
+                        onSeated={(instance, events) => { setData({ instance, events }); go("plan"); }} />;
+  }
+  return route === "plan"
+    ? <Planner model={model} events={data.events} frames={fr} onHome={() => go("")} onVenue={() => go("venue")} />
+    : <Landing model={model} frames={fr} onOpen={() => go("plan")} />;
 }

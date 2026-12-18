@@ -1,6 +1,7 @@
 """Command line: generate weddings, preprocess them, verify plans.
 
   python -m shaadi gen --seed 7 --guests 400 -o wedding.json
+  python -m shaadi layout wedding.json -o laid_out.json --events runs/layout.jsonl
   python -m shaadi prep wedding.json --events runs/prep.jsonl
   python -m shaadi solve wedding.json -o plan.json --events runs/solve.jsonl
   python -m shaadi solve changed.json -o plan2.json --anchor plan.json --anchor-instance wedding.json
@@ -36,6 +37,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--slack", type=int, default=15, help="extra capacity, percent")
     g.add_argument("--warm", type=int, default=35, help="warm seats as a percent of seats needed")
     g.add_argument("-o", "--out", required=True)
+    lo = sub.add_parser("layout", help="place tables and heaters in the room (needs the instance's layout settings)")
+    lo.add_argument("instance")
+    lo.add_argument("-o", "--out", required=True, help="the instance with the placed tables and heaters")
+    lo.add_argument("--events", help="write layout events to this JSONL file")
     p = sub.add_parser("prep", help="preprocess an instance and print its issues")
     p.add_argument("instance")
     p.add_argument("--events", help="write decision events to this JSONL file")
@@ -67,6 +72,22 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     inst = Instance.model_validate_json(Path(a.instance).read_text(encoding="utf-8"))
+    if a.cmd == "layout":
+        from .layout import apply_layout
+        from .layout_verify import verify_layout
+        sink = JsonlSink(a.events) if a.events else None
+        log = EventLog(run_id=f"layout-{instance_hash(inst)[:12]}", sinks=[sink] if sink else [])
+        out, res = apply_layout(inst, log)
+        for e in log.events:
+            if e.kind != "layout.family":
+                print(e.message)
+        if res.venue is None:
+            return 2
+        rep = verify_layout(out, symmetric=res.symmetric, needs=res.needs)
+        print("layout check: " + ("OK" if rep.ok else "; ".join(rep.problems)))
+        Path(a.out).write_text(out.model_dump_json(indent=1), encoding="utf-8")
+        return 0 if res.status == "ok" and rep.ok else 2
+
     if a.cmd == "prep":
         sink = JsonlSink(a.events) if a.events else None
         log = EventLog(run_id=f"prep-{instance_hash(inst)[:12]}", sinks=[sink] if sink else [])

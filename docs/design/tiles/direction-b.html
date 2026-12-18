@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Direction B: Block print</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hind:wght@400;500;600;700&family=Tiro+Devanagari+Hindi:ital@0;1&display=swap" rel="stylesheet">
+<style>
+/* Direction B: Block print. Indigo ink on white cotton, turmeric for heat. A printed programme for the night. */
+:root {
+  --paper: #FBFAF8;
+  --surface: #FFFFFF;
+  --line: #E2DED6;
+  --line-2: #CBC5B8;
+  --ink: #1F2B57;        /* neel, the indigo of Sanganeri prints: all text and rules */
+  --ink-2: #545B78;
+  --ink-3: #6E7390;
+  --w0: #F1F4F8; --w0-ink: #1F2B57;
+  --w1: #F5D88A; --w1-ink: #1F2B57;
+  --w2: #E0A030; --w2-ink: #1F2B57;
+  --w3: #9A4F0E; --w3-ink: #FFFFFF;
+  --heat: #E0A030;
+  --met: #2F6B3A; --unmet: #A8321F;
+  --bride: #B02C6E; --groom: #136F78;
+  --serif: "Tiro Devanagari Hindi", Georgia, serif;
+  --sans: "Hind", "Noto Sans Devanagari", system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--paper); color: var(--ink); font-family: var(--sans); font-size: 15px; line-height: 1.45; -webkit-font-smoothing: antialiased; }
+.tnum { font-variant-numeric: tabular-nums; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+
+.app { display: grid; grid-template-rows: 52px 58px minmax(0, 1fr) 150px; height: 100vh; min-height: 720px; }
+.bar { display: flex; align-items: center; gap: 18px; padding: 0 20px; border-bottom: 1px solid var(--line); white-space: nowrap; background: var(--surface); }
+.word { font-family: var(--serif); font-size: 22px; line-height: 1; }
+.event { color: var(--ink-2); }
+.spacer { flex: 1; }
+.tabs { display: flex; gap: 2px; }
+.tabs button { padding: 14px 12px 12px; border-bottom: 2px solid transparent; color: var(--ink-2); }
+.tabs button[aria-pressed="true"] { color: var(--ink); border-color: var(--ink); font-weight: 600; }
+.chk { display: inline-flex; gap: 6px; align-items: center; color: var(--ink-2); font-size: 14px; }
+.chk i { width: 12px; height: 12px; border: 1.5px solid var(--ink); display: inline-block; }
+.chk.on i { background: var(--ink); box-shadow: inset 0 0 0 2px var(--surface); }
+.lens { font-size: 14px; color: var(--ink-2); }
+.lens b { color: var(--ink); font-weight: 600; border-bottom: 1.5px solid var(--ink); }
+
+/* programme: the four stages read left to right like an order of ceremonies */
+.prog { display: grid; grid-template-columns: auto repeat(4, minmax(0, 1fr)); align-items: stretch; border-bottom: 1px solid var(--line); background: var(--surface); }
+.prog .play { display: flex; align-items: center; gap: 8px; padding: 0 20px; font-weight: 600; border-right: 1px solid var(--line); white-space: nowrap; }
+.prog .play svg { width: 22px; height: 22px; }
+.step { padding: 8px 16px; border-right: 1px solid var(--line); white-space: nowrap; overflow: hidden; display: grid; grid-template-columns: 26px 1fr; column-gap: 8px; align-items: center; }
+.step .seal { grid-row: span 2; width: 24px; height: 24px; border-radius: 50%; border: 1.5px solid var(--met); color: var(--met); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+.step b { font-family: var(--serif); font-weight: 400; font-size: 17px; line-height: 1.1; }
+.step span { font-size: 13px; color: var(--ink-2); }
+
+.main { display: grid; grid-template-columns: minmax(0, 1fr) 360px; min-height: 0; }
+.map { min-width: 0; min-height: 0; padding: 4px 8px 0 4px; }
+.map svg { width: 100%; height: 100%; display: block; }
+
+.card { margin: 14px 16px 12px 0; background: var(--surface); border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 3px; padding: 16px 18px; overflow: auto; }
+.card h2 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 32px; line-height: 1; display: flex; align-items: baseline; gap: 10px; }
+.card h2 small { font-size: 18px; color: var(--ink-2); }
+.meta { margin: 8px 0 10px; font-size: 14px; color: var(--ink-2); }
+.wtag { display: inline-block; padding: 0 8px; background: var(--w2); color: var(--w2-ink); font-weight: 600; font-size: 13px; }
+.hh { padding: 7px 0 6px; border-top: 1px dashed var(--line-2); position: relative; }
+.hh-head { font-size: 13px; color: var(--ink-2); display: flex; gap: 8px; }
+.side-b { color: var(--bride); font-weight: 600; } .side-g { color: var(--groom); font-weight: 600; }
+.together { border-left: 2px solid var(--ink); margin: 3px 0 2px 4px; padding-left: 10px; }
+.p { display: grid; grid-template-columns: 14px 1fr auto; gap: 6px; font-size: 15px; }
+.p em { font-style: normal; color: var(--ink-2); font-size: 13px; }
+.note { font-size: 13px; color: var(--ink-2); margin-left: 16px; }
+.note.apart { color: var(--unmet); }
+.why { border-top: 1px solid var(--ink); margin-top: 8px; padding-top: 8px; font-size: 14px; color: var(--ink-2); }
+.why h3 { margin: 0 0 2px; font-family: var(--serif); font-weight: 400; font-size: 17px; color: var(--ink); }
+.why p { margin: 2px 0; }
+
+.log { border-top: 1px solid var(--line); background: var(--surface); padding: 10px 20px 8px; }
+.log-head { display: flex; gap: 14px; align-items: baseline; }
+.log-head h3 { margin: 0; font-family: var(--serif); font-weight: 400; font-size: 17px; }
+.log-head button { color: var(--ink-2); text-decoration: underline; text-underline-offset: 3px; font-size: 13px; cursor: pointer; }
+.log ol { list-style: none; margin: 6px 0 0; padding: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-flow: column; grid-template-rows: repeat(3, auto); column-gap: 32px; }
+.log li { display: grid; grid-template-columns: 54px 64px 1fr; gap: 6px; padding: 4px 0; border-top: 1px dashed var(--line-2); font-size: 14px; white-space: nowrap; overflow: hidden; }
+.log .t { color: var(--ink-2); text-align: right; }
+.k { font-weight: 600; }
+.k.stage { color: var(--met); } .k.move { color: #8A4A0C; } .k.check { color: var(--met); } .k.layout { color: var(--ink-2); }
+.raw { display: none; }
+.showraw .raw { display: inline; color: var(--ink-2); font-size: 12px; margin-left: 8px; }
+
+/* svg */
+.floor { fill: var(--surface); }
+.grid1 { stroke: #EEEBE4; stroke-width: 0.3; }
+.grid5 { stroke: #DDD8CD; stroke-width: 0.45; }
+.walls { fill: none; stroke: var(--ink); stroke-width: 1.1; }
+.lm rect { fill: var(--paper); stroke: var(--ink-2); stroke-width: 0.45; }
+.lm text { fill: var(--ink-2); font-size: 4.8px; text-anchor: middle; dominant-baseline: middle; font-family: var(--sans); font-weight: 500; }
+.lm .lmhi { font-size: 4.4px; fill: var(--ink-3); }
+.walk { stroke: #F1EEE8; }
+.dims { stroke: var(--ink-2); stroke-width: 0.35; fill: none; }
+.dimt { fill: var(--ink-2); font-size: 4.6px; text-anchor: middle; font-family: var(--sans); }
+.ring { fill: none; stroke: #C98A1E; stroke-width: 0.45; stroke-dasharray: 0.1 1.4; stroke-linecap: round; }
+.tn { font-family: var(--serif); font-size: 7.4px; text-anchor: middle; dominant-baseline: central; }
+.dim .tbl { opacity: 0.38; }
+.apart { stroke: var(--unmet); stroke-width: 0.6; stroke-dasharray: 2 1.4; fill: none; }
+.apart-t { fill: var(--unmet); font-size: 4.4px; font-weight: 600; font-family: var(--sans); }
+
+/* landing hero variant */
+.hero { border-top: 1px solid var(--line); background: var(--paper); padding: 56px 56px 0; }
+.hero-top { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: end; }
+.hero h1 { font-family: var(--serif); font-weight: 400; font-size: 60px; line-height: 1.02; margin: 0; letter-spacing: -0.01em; }
+.hero .hi { font-family: var(--serif); font-size: 26px; color: var(--ink-2); margin: 12px 0 0; }
+.hero .lede { margin: 0 0 18px; font-size: 17px; color: var(--ink-2); }
+.cta { display: inline-block; background: var(--ink); color: #fff; padding: 11px 20px; font-weight: 600; }
+.hero .small { margin-top: 14px; font-size: 13px; color: var(--ink-2); }
+.hero-plan { margin-top: 36px; overflow: hidden; border: 1px solid var(--ink); outline: 1px solid var(--ink); outline-offset: 4px; background: var(--surface); }
+.hero-plan svg { width: 100%; height: auto; display: block; }
+
+@media (max-width: 1200px) {
+  .main { grid-template-columns: minmax(0, 1fr) 320px; }
+  .event, .lens span { display: none; }
+  .step { padding: 8px 10px; }
+  .step span { font-size: 12px; }
+  .log { padding: 8px 14px; }
+  .log ol { column-gap: 16px; }
+  .log li { grid-template-columns: 44px 58px 1fr; font-size: 13px; }
+  .hero { padding: 40px 32px 0; }
+  .hero h1 { font-size: 44px; }
+  .hero-top { gap: 28px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <span class="word">Shaadi Seating</span>
+    <span class="event">Sharma × Verma, 146 guests</span>
+    <span class="spacer"></span>
+    <nav class="tabs" aria-label="Mode"><button aria-pressed="true">Plan</button><button aria-pressed="false">Venue</button><button aria-pressed="false">Tables</button></nav>
+    <span class="spacer"></span>
+    <span class="lens"><span>Colour by </span><b>warmth</b>, side, family</span>
+    <span class="chk on"><i></i>Heater reach</span>
+    <span class="chk"><i></i>Sightlines</span>
+  </header>
+
+  <div class="prog" aria-label="How the plan was made">
+    <div class="play"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M9.5 7.5v9l7-4.5z" fill="currentColor"/></svg>Replay</div>
+    <div class="step"><span class="seal">1</span><b>Warm seats</b><span class="tnum">21 of 21, proven best</span></div>
+    <div class="step"><span class="seal">2</span><b>Families</b><span class="tnum">score 725 in 14 s</span></div>
+    <div class="step"><span class="seal">3</span><b>Comfort</b><span class="tnum">143 of 144 know someone</span></div>
+    <div class="step"><span class="seal">4</span><b>Checked</b><span class="tnum">0 broken rules</span></div>
+  </div>
+
+  <div class="main">
+    <div class="map" id="map"></div>
+    <section class="card" aria-label="Table 3">
+      <h2>Table 3 <small lang="hi">मेज़ ३</small></h2>
+      <p class="meta tnum"><span class="wtag">Warmth 2</span> 10 of 10 seats, 3.2 m from H1</p>
+      <div id="people"></div>
+      <div class="why">
+        <h3>Why not elsewhere</h3>
+        <p><b>Table 4</b> is full with Yash Verma (84), the Joshis, a baby and a pregnant guest.</p>
+        <p><b>Tables 9 and 10</b> seat 8 and hold 8 more who need warmth.</p>
+        <p><b>Table 8</b> has warmth 1, too cold for anyone over 80.</p>
+      </div>
+    </section>
+  </div>
+
+  <section class="log" id="log" aria-label="Decisions">
+    <div class="log-head"><h3>What the solver decided</h3><span class="tnum" style="color:var(--ink-2);font-size:13px">27.3 s, seed 1</span><button onclick="document.getElementById('log').classList.toggle('showraw')">Details</button></div>
+    <ol class="tnum">
+      <li><span class="t">0.7 s</span><span class="k layout">Layout</span><span>18 tables, rows 4 m apart: 160 seats for 144<span class="raw">family 8 of 16</span></span></li>
+      <li><span class="t">1.3 s</span><span class="k layout">Heat</span><span>2 heaters warm Tables 3, 4, 9, 10: 36 seats<span class="raw">warm_seats 36</span></span></li>
+      <li><span class="t">1.5 s</span><span class="k stage">Stage</span><span>Warm seats locked: all 21 in need are warm<span class="raw">[7, 14, 17, ...]</span></span></li>
+      <li><span class="t">15.6 s</span><span class="k stage">Stage</span><span>Families locked at 725, best in the time budget<span class="raw">[7, 14, 17, 725, -5, -23, -1]</span></span></li>
+      <li><span class="t">23.1 s</span><span class="k move">Move</span><span>Vikram and Saanvi Khanna: Table 9 → Table 3<span class="raw">LNS rest +28</span></span></li>
+      <li><span class="t">27.3 s</span><span class="k check">Check</span><span>0 broken rules; greedy baseline seated 98 with friends<span class="raw">[7, 14, 17, 728, -1, -16, 0]</span></span></li>
+    </ol>
+  </section>
+</div>
+
+<section class="hero" aria-label="Landing hero variant">
+  <div class="hero-top">
+    <div>
+      <h1>Seat 146 wedding guests so nobody's nani sits in the cold.</h1>
+      <p class="hi" lang="hi">ताकि कोई नानी ठंड में न बैठे।</p>
+    </div>
+    <div>
+      <p class="lede">Warm tables go to elders, babies and anyone unwell first. Families stay together. Every seat comes with its reason.</p>
+      <span class="cta">Open the demo wedding</span>
+      <p class="small">Same guest list, same plan, every time.</p>
+    </div>
+  </div>
+  <div class="hero-plan" id="heromap"></div>
+</section>
+
+<script>
+const D = {"room": {"w": 360, "d": 280}, "heaters": [{"id": "H1", "x": 130, "y": 110, "power": 1, "status": "on"}, {"id": "H2", "x": 230, "y": 110, "power": 1, "status": "on"}], "landmarks": [{"kind": "stage", "x": 180, "y": 30, "w": 120, "h": 50, "name": "Stage"}, {"kind": "dj", "x": 318, "y": 30, "w": 30, "h": 30, "name": "DJ"}, {"kind": "washroom", "x": 8, "y": 150, "w": 16, "h": 40, "name": "Washrooms"}, {"kind": "washroom", "x": 352, "y": 150, "w": 16, "h": 40, "name": "Washrooms"}, {"kind": "counter_veg", "x": 70, "y": 270, "w": 70, "h": 14, "name": "Veg"}, {"kind": "counter_jain", "x": 120, "y": 270, "w": 30, "h": 14, "name": "Jain"}, {"kind": "counter_nonveg", "x": 290, "y": 270, "w": 70, "h": 14, "name": "Non-veg"}, {"kind": "entrance", "x": 180, "y": 278, "w": 40, "h": 4, "name": "Gate"}], "zones": [{"id": "Z01", "n": 1, "x": 20, "y": 100, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0002", "name": "Bharat Srivastava", "age": 59, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-0", "f": []}, {"id": "g0003", "name": "Usha Srivastava", "age": 55, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-0", "f": []}, {"id": "g0013", "name": "Ajay Srivastava", "age": 54, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-3", "f": []}, {"id": "g0014", "name": "Tara Srivastava", "age": 50, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-3", "f": []}, {"id": "g0016", "name": "Hari Srivastava", "age": 29, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-3", "f": []}, {"id": "g0017", "name": "Savita Srivastava", "age": 27, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-3", "f": []}, {"id": "g0015", "name": "Aditi Srivastava", "age": 26, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-3", "f": []}, {"id": "g0018", "name": "Kiara Srivastava", "age": 17, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-3", "f": []}]}, {"id": "Z02", "n": 2, "x": 60, "y": 100, "r": 9.0, "cap": 10, "w": 0, "g": [{"id": "g0076", "name": "Neha Joshi", "age": 28, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-0", "f": []}, {"id": "g0077", "name": "Rajesh Joshi", "age": 47, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-1", "f": []}, {"id": "g0078", "name": "Shalini Joshi", "age": 44, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-1", "f": []}, {"id": "g0079", "name": "Bharat Joshi", "age": 58, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-2", "f": []}, {"id": "g0080", "name": "Shanti Joshi", "age": 57, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-2", "f": []}, {"id": "g0121", "name": "Suresh Pillai", "age": 24, "t": 3, "side": "groom", "grp": "Groom's college friends", "hh": "groom-college-0-121", "f": []}, {"id": "g0122", "name": "Sanjay Iyer", "age": 23, "t": 3, "side": "groom", "grp": "Groom's college friends", "hh": "groom-college-0-122", "f": []}, {"id": "g0123", "name": "Rohan Singh", "age": 26, "t": 3, "side": "groom", "grp": "Groom's college friends", "hh": "groom-college-0-123", "f": []}, {"id": "g0124", "name": "Rakesh Pillai", "age": 23, "t": 3, "side": "groom", "grp": "Groom's college friends", "hh": "groom-college-0-124", "f": []}, {"id": "g0125", "name": "Kiara D'Souza", "age": 26, "t": 3, "side": "groom", "grp": "Groom's college friends", "hh": "groom-college-0-125", "f": []}]}, {"id": "Z03", "n": 3, "x": 100, "y": 100, "r": 9.0, "cap": 10, "w": 2, "g": [{"id": "g0068", "name": "Ramesh Tiwari", "age": 69, "t": 2, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-4", "f": []}, {"id": "g0069", "name": "Anaya Tiwari", "age": 68, "t": 1, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-4", "f": ["health_sensitive"]}, {"id": "g0049", "name": "Suresh Tiwari", "age": 74, "t": 2, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-elders", "f": []}, {"id": "g0050", "name": "Kiara Tiwari", "age": 69, "t": 2, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-elders", "f": []}, {"id": "g0028", "name": "Om Malhotra", "age": 66, "t": 2, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-0", "f": []}, {"id": "g0029", "name": "Kavita Malhotra", "age": 60, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-0", "f": []}, {"id": "g0031", "name": "Myra Malhotra", "age": 42, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-0", "f": []}, {"id": "g0030", "name": "Aditya Malhotra", "age": 40, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-0", "f": []}, {"id": "g0026", "name": "Vikram Khanna", "age": 85, "t": 1, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-elders", "f": ["walker"]}, {"id": "g0027", "name": "Saanvi Khanna", "age": 82, "t": 1, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-elders", "f": []}]}, {"id": "Z04", "n": 4, "x": 260, "y": 100, "r": 9.0, "cap": 10, "w": 2, "g": [{"id": "g0001", "name": "Yash Verma", "age": 84, "t": 1, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-elders", "f": []}, {"id": "g0074", "name": "Mohan Joshi", "age": 65, "t": 2, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-0", "f": []}, {"id": "g0075", "name": "Kamla Joshi", "age": 60, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-0", "f": []}, {"id": "g0082", "name": "Harish Joshi", "age": 29, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-2", "f": []}, {"id": "g0081", "name": "Rekha Joshi", "age": 26, "t": 1, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-2", "f": ["pregnant"]}, {"id": "g0088", "name": "Sanjay Joshi", "age": 70, "t": 2, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-4", "f": []}, {"id": "g0089", "name": "Lata Joshi", "age": 65, "t": 2, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-4", "f": []}, {"id": "g0090", "name": "Naveen Joshi", "age": 41, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-4", "f": []}, {"id": "g0092", "name": "Ajay Joshi", "age": 33, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-4", "f": []}, {"id": "g0091", "name": "Divya Joshi", "age": 30, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-4", "f": []}, {"id": "g0093", "name": "Pallavi Joshi", "age": 1, "t": 1, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-4", "f": ["infant"]}]}, {"id": "Z05", "n": 5, "x": 300, "y": 100, "r": 9.0, "cap": 10, "w": 0, "g": [{"id": "g0004", "name": "Vijay Verma", "age": 45, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-1", "f": []}, {"id": "g0005", "name": "Sunita Verma", "age": 41, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-1", "f": []}, {"id": "g0008", "name": "Deepak Verma", "age": 17, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-1", "f": []}, {"id": "g0006", "name": "Ashok Verma", "age": 15, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-1", "f": []}, {"id": "g0007", "name": "Sneha Verma", "age": 13, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-1", "f": []}, {"id": "g0009", "name": "Mohan Mishra", "age": 44, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-2", "f": []}, {"id": "g0010", "name": "Anjali Mishra", "age": 40, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-2", "f": []}, {"id": "g0012", "name": "Meena Mishra", "age": 18, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-2", "f": []}, {"id": "g0011", "name": "Nisha Mishra", "age": 4, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-2", "f": []}, {"id": "g0126", "name": "Manoj Rao", "age": 29, "t": 3, "side": "groom", "grp": "Groom's college friends", "hh": "groom-college-0-126", "f": []}]}, {"id": "Z06", "n": 6, "x": 340, "y": 100, "r": 7.5, "cap": 8, "w": 0, "g": []}, {"id": "Z07", "n": 7, "x": 60, "y": 140, "r": 9.0, "cap": 10, "w": 0, "g": [{"id": "g0051", "name": "Ajay Tiwari", "age": 51, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-0", "f": []}, {"id": "g0052", "name": "Anaya Tiwari", "age": 47, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-0", "f": []}, {"id": "g0053", "name": "Naveen Tiwari", "age": 15, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-0", "f": []}, {"id": "g0054", "name": "Pankaj Tiwari", "age": 61, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-1", "f": []}, {"id": "g0055", "name": "Rekha Tiwari", "age": 59, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-1", "f": []}, {"id": "g0058", "name": "Ishaan Tiwari", "age": 41, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-1", "f": []}, {"id": "g0056", "name": "Sumit Tiwari", "age": 22, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-1", "f": []}, {"id": "g0057", "name": "Aditya Tiwari", "age": 22, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-1", "f": []}, {"id": "g0118", "name": "Priya D'Souza", "age": 48, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-118", "f": []}, {"id": "g0119", "name": "Pankaj Singh", "age": 54, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-119", "f": []}]}, {"id": "Z08", "n": 8, "x": 100, "y": 140, "r": 9.0, "cap": 10, "w": 1, "g": [{"id": "g0120", "name": "Aarav Banerjee", "age": 60, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-120", "f": []}, {"id": "g0103", "name": "Sumit Das", "age": 35, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-103", "f": []}, {"id": "g0105", "name": "Yash Kaur", "age": 25, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-105", "f": []}, {"id": "g0107", "name": "Sneha Pillai", "age": 33, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-107", "f": []}, {"id": "g0108", "name": "Pallavi Kulkarni", "age": 39, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-108", "f": []}, {"id": "g0109", "name": "Kishore Singh", "age": 34, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-109", "f": []}, {"id": "g0110", "name": "Saanvi Singh", "age": 32, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-109", "f": []}, {"id": "g0112", "name": "Priya Menon", "age": 34, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-112", "f": []}, {"id": "g0113", "name": "Megha Iyer", "age": 28, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-113", "f": []}]}, {"id": "Z09", "n": 9, "x": 140, "y": 140, "r": 7.5, "cap": 8, "w": 2, "g": [{"id": "g0019", "name": "Karan Verma", "age": 46, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": []}, {"id": "g0020", "name": "Anaya Verma", "age": 45, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": []}, {"id": "g0023", "name": "Swati Verma", "age": 26, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": []}, {"id": "g0024", "name": "Gopal Verma", "age": 25, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": []}, {"id": "g0021", "name": "Simran Verma", "age": 23, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": []}, {"id": "g0022", "name": "Simran Verma", "age": 18, "t": 3, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": []}, {"id": "g0025", "name": "Aarav Verma", "age": 1, "t": 1, "side": "bride", "grp": "Verma family", "hh": "bride-Verma-0-4", "f": ["infant"]}, {"id": "g0072", "name": "Tarun Joshi", "age": 77, "t": 2, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-elders", "f": []}, {"id": "g0073", "name": "Kamla Joshi", "age": 71, "t": 2, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-elders", "f": []}]}, {"id": "Z10", "n": 10, "x": 220, "y": 140, "r": 7.5, "cap": 8, "w": 2, "g": [{"id": "g0129", "name": "Naveen Kaur", "age": 69, "t": 2, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-129", "f": []}, {"id": "g0130", "name": "Simran Kaur", "age": 64, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-129", "f": []}, {"id": "g0132", "name": "Manoj Kulkarni", "age": 70, "t": 2, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-132", "f": []}, {"id": "g0133", "name": "Aditi Kulkarni", "age": 67, "t": 2, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-132", "f": []}, {"id": "g0139", "name": "Hari Rao", "age": 62, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-139", "f": []}, {"id": "g0140", "name": "Swati Rao", "age": 58, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-139", "f": []}, {"id": "g0142", "name": "Naveen Jain", "age": 66, "t": 2, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-142", "f": []}, {"id": "g0147", "name": "Divya Jain", "age": 69, "t": 2, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-147", "f": []}]}, {"id": "Z11", "n": 11, "x": 260, "y": 140, "r": 9.0, "cap": 10, "w": 1, "g": [{"id": "g0100", "name": "Lata Bose", "age": 24, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-100", "f": []}, {"id": "g0094", "name": "Rajesh Pillai", "age": 30, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-94", "f": []}, {"id": "g0095", "name": "Pooja Pillai", "age": 24, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-94", "f": []}, {"id": "g0098", "name": "Manoj Iyer", "age": 26, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-98", "f": []}, {"id": "g0099", "name": "Asha Chatterjee", "age": 28, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-99", "f": []}, {"id": "g0114", "name": "Yash Chatterjee", "age": 55, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-114", "f": []}, {"id": "g0115", "name": "Rakesh Reddy", "age": 36, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-115", "f": []}, {"id": "g0116", "name": "Simran Reddy", "age": 33, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-115", "f": []}, {"id": "g0148", "name": "Sita Kaur", "age": 24, "t": 3, "side": "bride", "grp": "Bride's office", "hh": "bride-office-0-148", "f": []}, {"id": "g0149", "name": "Nirmala Singh", "age": 24, "t": 3, "side": "bride", "grp": "Bride's office", "hh": "bride-office-0-149", "f": []}]}, {"id": "Z12", "n": 12, "x": 300, "y": 140, "r": 9.0, "cap": 10, "w": 0, "g": [{"id": "g0039", "name": "Manoj Desai", "age": 43, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-3", "f": []}, {"id": "g0040", "name": "Sunita Desai", "age": 41, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-3", "f": []}, {"id": "g0042", "name": "Pankaj Desai", "age": 21, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-3", "f": []}, {"id": "g0043", "name": "Meena Desai", "age": 19, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-3", "f": []}, {"id": "g0041", "name": "Ishaan Desai", "age": 7, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-3", "f": []}, {"id": "g0044", "name": "Bharat Patel", "age": 55, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-4", "f": []}, {"id": "g0045", "name": "Tara Patel", "age": 52, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-4", "f": []}, {"id": "g0046", "name": "Rakesh Patel", "age": 19, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-4", "f": []}, {"id": "g0048", "name": "Manoj Patel", "age": 17, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-4", "f": []}, {"id": "g0047", "name": "Rakesh Patel", "age": 15, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-4", "f": []}]}, {"id": "Z13", "n": 13, "x": 100, "y": 180, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0127", "name": "Sunil Menon", "age": 63, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-127", "f": []}, {"id": "g0128", "name": "Radha Menon", "age": 59, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-127", "f": []}, {"id": "g0134", "name": "Hari Singh", "age": 57, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-134", "f": []}, {"id": "g0135", "name": "Priya Singh", "age": 51, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-134", "f": []}, {"id": "g0136", "name": "Kamla Pillai", "age": 53, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-136", "f": []}, {"id": "g0137", "name": "Gopal Khan", "age": 59, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-137", "f": []}, {"id": "g0138", "name": "Divya Khan", "age": 57, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-137", "f": []}]}, {"id": "Z14", "n": 14, "x": 140, "y": 180, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0063", "name": "Harish Tiwari", "age": 47, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-3", "f": []}, {"id": "g0064", "name": "Saanvi Tiwari", "age": 43, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-3", "f": []}, {"id": "g0066", "name": "Myra Tiwari", "age": 17, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-3", "f": []}, {"id": "g0065", "name": "Shalini Tiwari", "age": 16, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-3", "f": []}, {"id": "g0067", "name": "Neha Tiwari", "age": 10, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-3", "f": []}, {"id": "g0036", "name": "Bharat Khanna", "age": 44, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-2", "f": []}, {"id": "g0037", "name": "Meena Khanna", "age": 39, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-2", "f": []}, {"id": "g0038", "name": "Tarun Khanna", "age": 11, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-2", "f": []}]}, {"id": "Z15", "n": 15, "x": 220, "y": 180, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0131", "name": "Vikram Jain", "age": 55, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-131", "f": []}, {"id": "g0141", "name": "Neha Pillai", "age": 45, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-141", "f": []}, {"id": "g0143", "name": "Ashok Pillai", "age": 56, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-143", "f": []}, {"id": "g0144", "name": "Shalini Pillai", "age": 50, "t": 3, "side": "both", "grp": "Parents' friends", "hh": "both-parents-friends-0-143", "f": []}, {"id": "g0101", "name": "Gopal Kaur", "age": 24, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-101", "f": []}, {"id": "g0102", "name": "Kiara Kaur", "age": 19, "t": 3, "side": "bride", "grp": "Bride's college friends", "hh": "bride-college-0-101", "f": []}, {"id": "g0111", "name": "Sunil Banerjee", "age": 36, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-111", "f": []}]}, {"id": "Z16", "n": 16, "x": 260, "y": 180, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0032", "name": "Anil Khanna", "age": 47, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-1", "f": []}, {"id": "g0033", "name": "Kamla Khanna", "age": 41, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-1", "f": []}, {"id": "g0035", "name": "Sunita Khanna", "age": 11, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-1", "f": []}, {"id": "g0034", "name": "Kishore Khanna", "age": 10, "t": 3, "side": "groom", "grp": "Khanna family", "hh": "groom-Khanna-0-1", "f": []}, {"id": "g0104", "name": "Savita Khan", "age": 26, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-104", "f": []}, {"id": "g0106", "name": "Asha Chatterjee", "age": 29, "t": 3, "side": "groom", "grp": "Groom's office", "hh": "groom-office-0-106", "f": []}]}, {"id": "Z17", "n": 17, "x": 140, "y": 220, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0059", "name": "Rohan Sharma", "age": 64, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-2", "f": []}, {"id": "g0060", "name": "Diya Sharma", "age": 58, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-2", "f": []}, {"id": "g0062", "name": "Aditi Sharma", "age": 30, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-2", "f": []}, {"id": "g0061", "name": "Rakesh Sharma", "age": 29, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-2", "f": []}, {"id": "g0070", "name": "Suresh Tiwari", "age": 42, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-4", "f": []}, {"id": "g0071", "name": "Manoj Tiwari", "age": 40, "t": 3, "side": "bride", "grp": "Tiwari family", "hh": "bride-Tiwari-1-4", "f": []}, {"id": "g0150", "name": "Vikram Menon", "age": 34, "t": 3, "side": "bride", "grp": "Bride's office", "hh": "bride-office-0-150", "f": []}]}, {"id": "Z18", "n": 18, "x": 220, "y": 220, "r": 7.5, "cap": 8, "w": 0, "g": [{"id": "g0117", "name": "Amit Nair", "age": 49, "t": 3, "side": "bride", "grp": "Bride's neighbours", "hh": "bride-neighbours-0-117", "f": []}, {"id": "g0083", "name": "Shyam Joshi", "age": 45, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-3", "f": []}, {"id": "g0084", "name": "Neha Joshi", "age": 44, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-3", "f": []}, {"id": "g0086", "name": "Ashok Joshi", "age": 25, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-3", "f": []}, {"id": "g0087", "name": "Jyoti Joshi", "age": 23, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-3", "f": []}, {"id": "g0085", "name": "Jyoti Joshi", "age": 15, "t": 3, "side": "groom", "grp": "Joshi family", "hh": "groom-Joshi-1-3", "f": []}]}], "walk": [180, 278, 180, 55], "wind": {"direction": "S", "strength": 1}};
+// Shared helpers for the tiles (inlined into each file at build time).
+const NS = "http://www.w3.org/2000/svg";
+const ZONES = Object.fromEntries(D.zones.map((z) => [z.id, z]));
+const SEL = "Z03";
+function s(tag, attrs = {}, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs)) if (v !== undefined && v !== null) e.setAttribute(k, v);
+  if (text !== undefined) e.textContent = text;
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function seated(z) { return z.g.filter((g) => !g.f.includes("infant")); }
+function babies(z) { return z.g.filter((g) => g.f.includes("infant")); }
+function chairs(z, out = 3.2) {
+  const sit = seated(z);
+  const n = Math.max(z.cap, sit.length);
+  const r = z.r + out;
+  return Array.from({ length: n }, (_, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    return { x: z.x + Math.cos(a) * r, y: z.y + Math.sin(a) * r, a, g: sit[i] || null };
+  });
+}
+function chairOf(id) {
+  for (const z of D.zones) for (const c of chairs(z)) if (c.g && c.g.id === id) return c;
+  return null;
+}
+// Heater bands, as the solver defines them: 2 m -> 3, 4 m -> 2, 6 m -> 1 (decimetres)
+const BANDS = [60, 40, 20];
+
+const HI = { Stage: "मंच", DJ: "डीजे", Washrooms: "शौचालय", Veg: "शाकाहारी", Jain: "जैन", "Non-veg": "मांसाहारी", Gate: "द्वार" };
+const W = (n) => [`var(--w${n})`, `var(--w${n}-ink)`];
+function petal(g, c, z, kind) { // g: the svg group
+  // a chair drawn as a petal pointing out from the table: the full table reads as a flower
+  const len = kind === 1 ? 5.2 : kind === 2 ? 4.4 : 3.6, wid = kind === 1 ? 2.6 : kind === 2 ? 2.2 : 1.8;
+  const deg = (c.a * 180) / Math.PI + 90;
+  return s("ellipse", { cx: c.x, cy: c.y, rx: wid / 2 + 0.3, ry: len / 2, transform: `rotate(${deg} ${c.x} ${c.y})`,
+    fill: kind === 0 ? "none" : kind === 3 ? "#FFFFFF" : "var(--ink)", stroke: "var(--ink)", "stroke-width": kind === 0 ? 0.35 : 0.5,
+    "stroke-dasharray": kind === 0 ? "0.6 0.6" : null }, g);
+}
+function draw(host, opts = {}) {
+  const pad = 15;
+  const svg = s("svg", { viewBox: opts.hero ? "-4 66 368 166" : `${-pad} ${-pad} ${360 + pad * 2} ${280 + pad * 2 + 4}`, preserveAspectRatio: "xMidYMid meet", role: "img", "aria-label": "Floor plan to scale" }, host);
+  s("rect", { x: 0, y: 0, width: 360, height: 280, class: "floor" }, svg);
+  for (let x = 10; x < 360; x += 10) s("line", { x1: x, y1: 0, x2: x, y2: 280, class: x % 50 ? "grid1" : "grid5" }, svg);
+  for (let y = 10; y < 280; y += 10) s("line", { x1: 0, y1: y, x2: 360, y2: y, class: y % 50 ? "grid1" : "grid5" }, svg);
+  s("line", { x1: 180, y1: 278, x2: 180, y2: 55, class: "walk", "stroke-width": 24 }, svg);
+  // heater bands as flat print layers: 6 m, 4 m, 2 m
+  for (const h of D.heaters) {
+    [[60, 0.16], [40, 0.22], [20, 0.3]].forEach(([r, o]) => s("circle", { cx: h.x, cy: h.y, r, fill: "#E0A030", "fill-opacity": o }, svg));
+    for (const r of BANDS) s("circle", { cx: h.x, cy: h.y, r, class: "ring" }, svg);
+  }
+  for (const l of D.landmarks) {
+    const g = s("g", { class: "lm" }, svg);
+    s("rect", { x: l.x - l.w / 2, y: l.y - l.h / 2, width: l.w, height: l.h }, g);
+    const tall = l.h > l.w * 1.4, rot = tall ? `rotate(-90 ${l.x} ${l.y})` : null;
+    if (l.kind === "entrance") { s("text", { x: l.x, y: l.y - 6 }, g, `${l.name}  ${HI[l.name]}`); continue; }
+    s("text", { x: l.x, y: l.y - (l.h > 12 && !tall ? 2.6 : 0), transform: rot }, g, l.h > 12 && !tall ? l.name : `${l.name}  ${HI[l.name] || ""}`);
+    if (l.h > 12 && !tall) s("text", { x: l.x, y: l.y + 3.2, class: "lmhi" }, g, HI[l.name] || "");
+  }
+  const sel = opts.hero ? null : SEL;
+  const tg = s("g", { class: sel ? "dim" : "" }, svg);
+  for (const z of D.zones) {
+    const g = s("g", { class: z.id === sel ? "" : "tbl" }, z.id === sel ? svg : tg);
+    const [fill, ink] = W(z.w);
+    for (const c of chairs(z, 3.4)) petal(g, c, z, c.g ? (c.g.t === 1 ? 1 : c.g.t === 2 ? 2 : 3) : 0);
+    s("circle", { cx: z.x, cy: z.y, r: z.r, fill, stroke: "var(--ink)", "stroke-width": 0.6 }, g);
+    s("circle", { cx: z.x, cy: z.y, r: z.r - 1.3, fill: "none", stroke: ink, "stroke-width": 0.25, "stroke-opacity": 0.6 }, g);
+    s("text", { x: z.x, y: z.y + 0.4, class: "tn", fill: ink }, g, z.n);
+    for (const b of babies(z)) s("circle", { cx: z.x + z.r - 2.4, cy: z.y - z.r + 2.4, r: 1.2, fill: "var(--ink)" }, g);
+    if (!z.g.length) s("text", { x: z.x, y: z.y + z.r + 10, class: "dimt" }, g, "spare");
+    if (z.id === sel) { s("circle", { cx: z.x, cy: z.y, r: z.r + 8, fill: "none", stroke: "var(--ink)", "stroke-width": 0.7 }, g); s("circle", { cx: z.x, cy: z.y, r: z.r + 9.4, fill: "none", stroke: "var(--ink)", "stroke-width": 0.35 }, g); }
+  }
+  for (const h of D.heaters) { s("circle", { cx: h.x, cy: h.y, r: 2.2, fill: "var(--ink)" }, svg); s("text", { x: h.x, y: h.y + 6.5, class: "dimt" }, svg, h.id); }
+  s("rect", { x: 0, y: 0, width: 360, height: 280, class: "walls" }, svg);
+  s("path", { d: "M0 -9V-5M0 -7H360M360 -9V-5", class: "dims" }, svg);
+  s("text", { x: 180, y: -10.5, class: "dimt" }, svg, "36 m");
+  s("path", { d: "M-9 0H-5M-7 0V280M-9 280H-5", class: "dims" }, svg);
+  s("text", { x: -10.5, y: 140, class: "dimt", transform: "rotate(-90 -10.5 140)" }, svg, "28 m");
+  s("path", { d: "M310 287V291M310 289H360M360 287V291", class: "dims" }, svg);
+  s("text", { x: 335, y: 296.5, class: "dimt" }, svg, "5 m");
+  if (!opts.hero) {
+    const vik = chairOf("g0026");
+    const meena = D.zones.flatMap((z) => chairs(z)).find((c) => c.g && c.g.name === "Meena Khanna");
+    s("path", { id: "apb", d: `M${vik.x} ${vik.y} Q ${vik.x - 30} ${(vik.y + meena.y) / 2} ${meena.x} ${meena.y}`, class: "apart" }, svg);
+    const t = s("text", { class: "apart-t", dy: -1.5 }, svg); s("textPath", { href: "#apb", startOffset: "60%" }, t, "kept apart");
+  }
+}
+document.querySelector(".app").style.height = Math.max(720, innerHeight) + "px";
+draw(document.getElementById("map"));
+draw(document.getElementById("heromap"), { hero: true });
+
+const z3 = ZONES[SEL];
+const hh = new Map();
+for (const g of z3.g) { if (!hh.has(g.hh)) hh.set(g.hh, []); hh.get(g.hh).push(g); }
+const LABEL = { "groom-Khanna-0-elders": "Khanna elders", "groom-Khanna-0-0": "Malhotras, Khanna family", "bride-Tiwari-1-elders": "Tiwari elders", "bride-Tiwari-1-4": "Ramesh and Anaya Tiwari" };
+const NOTES = { "groom-Khanna-0-elders": [["Kept apart from Meena Khanna, Table 14", "apart"]], "groom-Khanna-0-0": [["Aditya and Myra asked to sit with Kavita", ""]] };
+const TOG = { "groom-Khanna-0-0": ["Om Malhotra", "Kavita Malhotra"] };
+const MARK = { 1: "◆", 2: "●", 3: "" };
+const need = (g) => g.f.includes("health_sensitive") ? `${g.age}, unwell` : g.f.includes("walker") ? `${g.age}, walker` : g.t < 3 ? `${g.age}` : "";
+const host = document.getElementById("people");
+const order = [...hh].sort((a, b) => Math.min(...a[1].map((g) => g.t)) - Math.min(...b[1].map((g) => g.t)) || b[1].filter((g) => g.t === 1).length - a[1].filter((g) => g.t === 1).length);
+for (const [k, gs] of order) {
+  const tog = TOG[k] || gs.map((g) => g.name);
+  const row = (g) => `<div class="p"><span>${MARK[g.t]}</span><span>${g.name}</span><em class="tnum">${need(g)}</em></div>`;
+  const d = document.createElement("div"); d.className = "hh";
+  d.innerHTML = `<div class="hh-head">${LABEL[k]}<span class="${gs[0].side === "bride" ? "side-b" : "side-g"}">${gs[0].side === "bride" ? "Bride's side" : "Groom's side"}</span></div>` +
+    `<div class="together" title="Must sit together">${gs.filter((g) => tog.includes(g.name)).map(row).join("")}</div>` +
+    gs.filter((g) => !tog.includes(g.name)).map(row).join("") +
+    (NOTES[k] || []).map(([t, c]) => `<div class="note ${c}">${t}</div>`).join("");
+  host.appendChild(d);
+}
+</script>
+</body>
+</html>

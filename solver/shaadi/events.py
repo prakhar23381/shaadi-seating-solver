@@ -12,7 +12,7 @@ from typing import Callable, Iterable, Literal
 
 from pydantic import BaseModel, Field
 
-Phase = Literal["PRE", "WARMTH", "STAGE", "MOVE", "LNS", "DIAG", "VERIFY", "AWS", "RUN"]
+Phase = Literal["LAYOUT", "PRE", "WARMTH", "STAGE", "MOVE", "LNS", "DIAG", "VERIFY", "AWS", "RUN"]
 
 
 class Event(BaseModel):
@@ -25,6 +25,7 @@ class Event(BaseModel):
     zones: list[str] = Field(default_factory=list)
     delta: dict[str, int] = Field(default_factory=dict)
     message: str
+    moves: dict[str, str] = Field(default_factory=dict)   # guest -> new zone (diffs only; the first plan has all)
     source: str = ""          # which process emitted it (e.g. "prepare", "seed-2", "pick"); events from parallel
                               # Lambdas are merged by (ts, source, seq)
 
@@ -58,10 +59,10 @@ class EventLog:
         self._clock = clock
 
     def emit(self, phase: Phase, kind: str, message: str, *, guests: Iterable[str] = (), zones: Iterable[str] = (),
-             delta: dict[str, int] | None = None) -> Event:
+             delta: dict[str, int] | None = None, moves: dict[str, str] | None = None) -> Event:
         e = Event(run_id=self.run_id, seq=len(self.events) + 1, ts=self._clock(), phase=phase, kind=kind,
                   guests=list(guests), zones=list(zones), delta=dict(delta or {}), message=message,
-                  source=self.source)
+                  source=self.source, moves=dict(moves or {}))
         self.events.append(e)
         for s in self.sinks:
             s(e)

@@ -339,13 +339,14 @@ class _Progress(cp_model.CpSolverSolutionCallback):
         if self.prev is None:
             n = sum(len(self.sm.cores[ci].members) for ci in cur)
             self.log.emit("MOVE", "first_plan", f"First complete plan: all {n} guests seated.",
-                          delta={f"{self.stage}_value": value})
+                          delta={f"{self.stage}_value": value}, moves=self.sm.guest_assignment(cur))
         else:
             moved = sorted(ci for ci in cur if self.prev.get(ci) != cur[ci])
             if moved:
                 self.log.emit("MOVE", f"{self.stage}.improved", self._describe(moved, cur, value),
                               guests=[g for ci in moved for g in self.sm.cores[ci].members][:60],
-                              zones=sorted({cur[ci] for ci in moved}), delta={f"{self.stage}_value": value})
+                              zones=sorted({cur[ci] for ci in moved}), delta={f"{self.stage}_value": value},
+                              moves={g: cur[ci] for ci in moved for g in self.sm.cores[ci].members})
         self.prev = cur
 
     def _reason(self, ci: int, old: str, new: str, cur: dict[int, str]) -> str:
@@ -488,7 +489,8 @@ def _lns(sm: SeatingModel, name: str, current: dict[int, str], iters: int, param
                         ev.emit("LNS", f"{name}.improved", f"Re-seated {', '.join(sorted(free_zones))}: {name} "
                                 f"+{gain} ({sum(len(sm.cores[c].members) for c in moved)} guests moved).",
                                 guests=[g for ci in sorted(moved) for g in sm.cores[ci].members][:60],
-                                zones=sorted(free_zones), delta={f"{name}_gain": gain})
+                                zones=sorted(free_zones), delta={f"{name}_gain": gain},
+                                moves={g: current[ci] for ci in moved for g in sm.cores[ci].members})
                     improved = True
                     accepted += 1
         if improved:

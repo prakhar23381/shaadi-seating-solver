@@ -123,6 +123,51 @@ def test_sandbox_edit_and_isolation(aws):
     assert call("GET", f"/events/{eid}", who={"kind": "planner", "principal": "x"})[0] == 404
 
 
+def test_sandbox_starts_in_the_measured_demo_lawn(aws):
+    eid, who = sandbox()
+    v = call("GET", f"/events/{eid}", who=who)[1]["instance"]["venue"]
+    assert (v["width"], v["depth"]) == (360, 280) and len(v["zones"]) == 18 and all(z["w"] for z in v["zones"])
+
+
+def test_layout_endpoint_previews_then_saves(aws):
+    eid, who = sandbox()
+    ev = call("GET", f"/events/{eid}", who=who)[1]
+    venue, spec = ev["instance"]["venue"], ev["instance"]["layout"]
+    # move the stage to the east wall: a different, asymmetric room
+    for lm in venue["landmarks"]:
+        if lm["kind"] == "stage":
+            lm.update(x=330, y=140, w=50, h=120)
+    code, out = call("POST", f"/events/{eid}/layout", {"venue": venue, "layout": spec}, who=who)
+    assert code == 200, out
+    assert out["status"] == "ok" and out["check"]["ok"], out
+    assert out["events"][0]["kind"] == "layout.start" and out["venue"]["zones"]
+    assert out["instance_version"] == 1                     # a preview saves nothing
+    assert call("GET", f"/events/{eid}", who=who)[1]["event"]["instance_version"] == 1
+    code, saved = call("POST", f"/events/{eid}/layout", {"venue": venue, "layout": spec, "save": True,
+                                                         "expected_version": 1}, who=who)
+    assert code == 200 and saved["instance_version"] == 2
+    stored = call("GET", f"/events/{eid}", who=who)[1]["instance"]["venue"]
+    assert stored["zones"] == out["venue"]["zones"]          # deterministic: the preview is what was saved
+    code, _ = call("POST", f"/events/{eid}/layout", {"venue": venue, "layout": spec, "save": True,
+                                                     "expected_version": 1}, who=who)
+    assert code == 409                                       # stale save refused
+
+
+def test_layout_endpoint_refuses_bad_input(aws):
+    eid, who = sandbox()
+    ev = call("GET", f"/events/{eid}", who=who)[1]
+    venue, spec = ev["instance"]["venue"], ev["instance"]["layout"]
+    small = {**venue, "width": 150, "depth": 120, "landmarks": [l for l in venue["landmarks"] if l["kind"] == "stage"]}
+    small["landmarks"][0].update(x=75, y=30)
+    code, out = call("POST", f"/events/{eid}/layout", {"venue": small, "layout": spec, "save": True}, who=who)
+    assert code == 422 and out["layout"]["status"] == "no_room"
+    assert call("POST", f"/events/{eid}/layout", {"venue": venue, "layout": {"table_types": []}}, who=who)[0] == 400
+    many = {**venue, "landmarks": venue["landmarks"] * 10}
+    assert call("POST", f"/events/{eid}/layout", {"venue": many, "layout": spec}, who=who)[0] == 413
+    assert call("POST", f"/events/{eid}/layout", {"venue": venue, "layout": spec},
+                who={"kind": "planner", "principal": "x"})[0] == 404
+
+
 def test_bad_actions_and_guest_cap(aws):
     eid, who = sandbox()
     code, out = call("POST", f"/events/{eid}/actions", {"actions": [{"type": "nope"}]}, who=who)

@@ -204,7 +204,8 @@ export class ShaadiStack extends cdk.Stack {
     const apiFn = new lambda.DockerImageFunction(this, "ApiFn", {
       code: image("shaadi_aws.api.handler"),
       architecture: lambda.Architecture.ARM_64,
-      memorySize: 1024,
+      // 2 GB buys a full vCPU: the venue layout (CP-SAT, about 2 s) runs inside this request.
+      memorySize: 2048,
       timeout: cdk.Duration.seconds(29),
       environment: {
         ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn, SOLVER_FUNCTION: solverFn.functionName,
