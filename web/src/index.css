@@ -655,3 +655,13 @@ input, select { font: inherit; color: inherit; }
 .lab-gallery { overflow: auto; padding: 16px 20px 40px; display: flex; flex-direction: column; gap: 22px; }
 .lab-gallery section { display: flex; flex-direction: column; gap: 10px; }
 .lab-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 180px)); gap: 10px; }
+
+/* back button in the step bar */
+.wflow-bar .btn.back { padding: 4px 10px; font-size: var(--fs-small, 13px); background: transparent; }
+
+/* sample sheets on the guests step */
+.samples h2 { font-size: var(--fs-body, 16px); margin: 8px 0 10px; }
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.sample { display: flex; flex-direction: column; gap: 8px; padding: 12px; }
+.sample-actions { margin-top: auto; display: flex; align-items: center; gap: 10px; }
+.sample-actions .btn { background: var(--surface-2); }

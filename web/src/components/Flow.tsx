@@ -45,6 +45,7 @@ export default function Flow({ step, demo, go }: Props) {
       <header className="bar wflow-bar">
         <button className="word" onClick={() => go(null)} aria-label="Shaadi Seating, back to the overview">Shaadi Seating</button>
         <span className="bar-event">{w.instance.event_name.replace("Demo wedding: ", "")}</span>
+        <BackButton step={step} go={go} />
         <span className="spacer" />
         <ol className="stepper" aria-label="Steps">
           {STEPS.map((s, i) => {
@@ -87,6 +88,38 @@ export default function Flow({ step, demo, go }: Props) {
   );
 }
 
+/** Pairs the sheet itself sets (a plus-one sits with their host) become must-sit-together relations. */
+function sheetPairs(r: ImportResult): Instance["relations"] {
+  return r.actions.filter((a) => a.type === "must_together")
+    .map((a) => ({ a: a.a as string, b: a.b as string, kind: "must_together" as const, weight: 0, source: a.source as never }));
+}
+
+/** Back one step; from the first step, back to the overview. */
+function BackButton({ step, go }: { step: Step; go: (s: Step | null) => void }) {
+  const i = STEPS.indexOf(step);
+  const prev = i > 0 ? STEPS[i - 1] : null;
+  const label = prev ? STEP_LABEL[prev] : "Overview";
+  return (
+    <button className="btn back" onClick={() => go(prev)} aria-label={`Back to ${label}`}>
+      {label}
+    </button>
+  );
+}
+
+/** Ready-made guest sheets in public/samples (written by scripts/make_samples.py), each showing a different case. */
+const SAMPLES = [
+  { file: "small-delhi-wedding.csv", title: "Small Delhi wedding", guests: 46, tags: ["Quick run", "2 notes"],
+    tip: "Two families, college friends, one maybe and one decline. The fastest way through every step." },
+  { file: "elders-and-access.csv", title: "Elders and access needs", guests: 83, tags: ["Wheelchairs", "3 languages", "Jain food"],
+    tip: "A Tamil-Bengali wedding with many elders who need wheelchair access, walkers and quiet seats." },
+  { file: "family-feud-notes.csv", title: "The family feud", guests: 94, tags: ["9 notes", "Plus-ones"],
+    tip: "Hinglish notes about who must sit apart or together. Read them on the Notes step and accept or reject each one." },
+  { file: "hand-typed-hinglish.csv", title: "Hand-typed sheet", guests: 54, tags: ["Hindi headers", "2 bad rows"],
+    tip: "Headers like Naam, Paksh, Parivar and values like haan, 72 saal, shakahari. Two rows are broken on purpose to show row-level errors." },
+  { file: "big-reception.csv", title: "Big reception", guests: 300, tags: ["300 guests", "30 plus-ones", "VIPs"],
+    tip: "The size test: twenty households, office and school friends, plus-ones and VIPs." },
+] as const;
+
 // --- 1. Guests -------------------------------------------------------------------------------------------------------
 function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (c: Parameters<typeof reduce>[1] | null) => void }) {
   const [busy, setBusy] = useState<string | null>(null);
@@ -105,6 +138,12 @@ function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (
     e.target.value = "";
     if (f) void run("import", async () => setImported(await backend().importSheet(f)));
   };
+  const sample = (file: string) => run(`sample:${file}`, async () => {
+    const res = await fetch(`/samples/${file}`);
+    if (!res.ok) throw new Error(`Couldn't load the sample sheet ${file}.`);
+    const f = new File([await res.blob()], file, { type: "text/csv" });
+    setImported(await backend().importSheet(f));
+  });
   const g = w.instance.guests.filter((x) => x.rsvp !== "declined");
   const elders = g.filter((x) => (x.age ?? 0) >= 65).length;
 
@@ -144,6 +183,28 @@ function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (
         </Card>
       </div>
 
+      <section className="samples" aria-labelledby="samples-h">
+        <h2 id="samples-h">Or try a sample sheet</h2>
+        <div className="sample-grid">
+          {SAMPLES.map((x) => (
+            <Card key={x.file} className="sample">
+              <b>{x.title}</b>
+              <Badges>
+                <Badge>{x.guests} guests</Badge>
+                {x.tags.filter((t) => !t.startsWith(String(x.guests))).map((t) => <Badge key={t}>{t}</Badge>)}
+                <Info tip={x.tip} />
+              </Badges>
+              <div className="sample-actions">
+                <button className="btn" disabled={busy !== null} onClick={() => void sample(x.file)}>
+                  {busy === `sample:${x.file}` ? "Reading…" : "Import"}
+                </button>
+                <a className="det" href={`/samples/${x.file}`} download>CSV</a>
+              </div>
+            </Card>
+          ))}
+        </div>
+      </section>
+
       {error && <p className="flow-error" role="alert">{error}</p>}
 
       {imported && (
@@ -158,7 +219,7 @@ function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (
             {imported.questions.length > 0 && <Badge tone="strong">{imported.questions.length} to check</Badge>}
           </Badges>
           <button className="btn primary" disabled={!imported.guests.length}
-                  onClick={() => onDone({ type: "guests", guests: imported.guests, relations: [], source: "import" })}>
+                  onClick={() => onDone({ type: "guests", guests: imported.guests, relations: sheetPairs(imported), source: "import" })}>
             Use these guests
           </button>
         </Card>

@@ -45,6 +45,20 @@ const SCENARIOS = [
   { id: "import-template", preset: "fresh", steps: [["upload", "input[type=file]", "public/guest-template.csv"],
     ["until", "document.querySelector('.import-result')", 30000], ["log", "document.querySelector('.import-result').innerText"],
     ["click", "Use these guests"], ["until", "location.hash === '#/w/notes'", 5000]] },
+  { id: "sample-feud", preset: "fresh", steps: [
+    ["eval", "[...document.querySelectorAll('.sample')].find((c) => c.innerText.includes('family feud')).querySelector('.sample-actions button').click(); true"],
+    ["until", "document.querySelector('.import-result')", 30000], ["log", "document.querySelector('.import-result').innerText.replace(/\\n/g, ' | ')"],
+    ["click", "Use these guests"], ["until", "location.hash === '#/w/notes'", 5000],
+    ["log", "(() => { const w = JSON.parse(sessionStorage.getItem('shaadi.wedding')); return w.instance.guests.length + ' guests, ' + w.instance.relations.filter((r) => r.kind === 'must_together').length + ' plus-one pairs'; })()"]] },
+  { id: "sample-hinglish", preset: "fresh", steps: [
+    ["eval", "[...document.querySelectorAll('.sample')].find((c) => c.innerText.includes('Hand-typed')).querySelector('.sample-actions button').click(); true"],
+    ["wait", 3000], ["log", "document.querySelector('.flow-error')?.textContent ?? document.querySelectorAll('.sample').length + ' sample cards'"],
+    ["until", "document.querySelector('.import-result')", 30000], ["log", "document.querySelector('.import-result').innerText.replace(/\\n/g, ' | ')"]] },
+  { id: "back-buttons", preset: "plan", steps: [
+    ["eval", "window.__path = [location.hash]; true"],
+    ...[1, 2, 3, 4, 5].flatMap(() => [["eval", "document.querySelector('.btn.back').click(); true"], ["wait", 400], ["eval", "window.__path.push(location.hash); true"]]),
+    ["log", "window.__path.join(' > ')"],
+    ["until", "window.__path.join() === '#/w/plan,#/w/solve,#/w/venue,#/w/notes,#/w/guests,' || window.__path.at(-1) === '#/' || window.__path.at(-1) === ''", 1000]] },
   { id: "solve-socket-cut", preset: "solve", wide: true, steps: [
     ["eval", "window.__ws = []; { const O = WebSocket; window.WebSocket = class extends O { constructor(...a) { super(...a); window.__ws.push(this); } }; } true"],
     ["click", "Seat the guests"], ["wait", 6000], ["log", "window.__ws.length + ' socket(s) open, closing them'"],
