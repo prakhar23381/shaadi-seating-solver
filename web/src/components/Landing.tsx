@@ -9,13 +9,14 @@ interface Props {
   model: Model;
   frames: Frame[];
   onOpen: () => void;
+  onPlan: () => void;
 }
 
 const STEP_MS = 110;
 const DIRECTION: Record<string, string> = { N: "north", S: "south", E: "east", W: "west" };
 
 /** The landing page: the demo wedding seating itself on a night lawn, lit only by its heaters. */
-export default function Landing({ model, frames, onOpen }: Props) {
+export default function Landing({ model, frames, onOpen, onPlan }: Props) {
   // only the frames where someone moved, so the hero shows a steady fill rather than the solver's real pauses
   const steps = useMemo(() => {
     const idx = frames.map((f, i) => (f.moved.size ? i : -1)).filter((i) => i >= 0);
@@ -58,10 +59,13 @@ export default function Landing({ model, frames, onOpen }: Props) {
           <h1>Seat {n} wedding guests so nobody's nani sits in the cold.</h1>
           <p className="hi" lang="hi">ताकि कोई नानी ठंड में न बैठे।</p>
           <p className="lede">Warm tables go to those who need them first. Families stay together.</p>
-          <button className="cta" onClick={onOpen}>Open the demo wedding</button>
+          <div className="ctas">
+            <button className="cta" onClick={onPlan}>Plan a wedding</button>
+            <button className="cta quiet" onClick={onOpen}>Open the demo wedding</button>
+          </div>
           <Badges>
             <Badge tip="The seating decision is deterministic: the same guest list always gives the same plan, with the same hash.">Same input, same plan</Badge>
-            <Badge tip={'Notes like "Chachu ko Fufaji se door rakhna" are read by Claude and become rules you confirm.'}>Notes in Hinglish</Badge>
+            <Badge tip={'Notes like "Chachu ko Fufaji se door rakhna" are read into proposed rules; you accept or reject each one.'}>Notes in Hinglish</Badge>
             <Badge tip="Every seat comes with its reason: select any guest to see why they sit there.">A reason for every seat</Badge>
           </Badges>
         </div>

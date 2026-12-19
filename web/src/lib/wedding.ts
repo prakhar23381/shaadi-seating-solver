@@ -36,6 +36,12 @@ export function demoWedding(instance: Instance, events: SolverEvent[]): Wedding 
   return { instance, source: "demo", done: all, stale: none(), layoutEvents: events.filter((e) => e.phase === "LAYOUT"), events };
 }
 
+/** A wedding with nothing done yet: the demo's room (walls, stage, gate) without its guests or tables. */
+export function freshWedding(demo: Instance): Wedding {
+  return { instance: { ...demo, guests: [], relations: [], venue: { ...demo.venue, zones: [] } }, source: "demo",
+           done: none(), stale: none(), layoutEvents: [], events: [] };
+}
+
 /** Marks `from` done and every later done step stale. */
 function advance(w: Wedding, from: Step): Pick<Wedding, "done" | "stale"> {
   const i = STEPS.indexOf(from);

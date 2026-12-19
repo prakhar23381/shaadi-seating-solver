@@ -23,7 +23,9 @@ interface Props {
   go: (step: Step | null) => void;      // null = the landing page
 }
 
-const UNAVAILABLE = "The local solver isn't running. Start it with .venv/bin/python scripts/dev_api.py and try again.";
+const UNAVAILABLE = import.meta.env.DEV
+  ? "The local solver isn't running. Start it with .venv/bin/python scripts/dev_api.py and try again."
+  : "Can't reach the server. Check your connection and try again.";
 const explain = (e: unknown) =>
   e instanceof SolverUnavailable ? UNAVAILABLE : e instanceof NotAvailable ? e.message : (e as Error).message;
 
@@ -61,7 +63,7 @@ export default function Flow({ step, demo, go }: Props) {
         </ol>
         <span className="spacer" />
         <Badges>
-          <Badge tip={`Calls go to: ${backend().label}`}>{backend().id}</Badge>
+          {import.meta.env.DEV && <Badge tip={`Calls go to: ${backend().label}`}>{backend().id}</Badge>}
           <Badge>{w.instance.guests.filter((x) => x.rsvp !== "declined").length} guests</Badge>
         </Badges>
       </header>

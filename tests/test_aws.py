@@ -429,3 +429,58 @@ def test_note_parse_confirm_and_apply(aws, monkeypatch):
     assert call("POST", f"/events/{eid}/notes/confirm", {"guest": me["id"], "note": note, "accept": ["zzz"]},
                 who)[0] == 409
     assert call("POST", f"/events/{eid}/notes/parse", {"items": [{"guest": me["id"]}] * 11}, who)[0] == 400
+
+
+def test_browser_wedding_replaces_the_stored_one(aws):
+    """The step-by-step flow keeps the wedding in the browser and syncs it before each call."""
+    eid, who = sandbox()
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    inst, v = ev["instance"], ev["event"]["instance_version"]
+    inst["guests"] = inst["guests"][:20]
+    inst["relations"] = [r for r in inst["relations"] if {r["a"], r["b"]} <= {g["id"] for g in inst["guests"]}]
+    inst["venue"]["backdrop"] = {"url": "data:image/png;base64,AAAA", "x": 0, "y": 0, "w": 10, "h": 10, "opacity": 50}
+    code, out = call("POST", f"/events/{eid}/instance", {"instance": inst, "expected_version": v}, who)
+    assert code == 200 and out["instance_version"] == v + 1, out
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    assert len(ev["instance"]["guests"]) == 20 and ev["instance"]["venue"]["backdrop"] is None
+    # stale version, oversized and malformed weddings are refused
+    assert call("POST", f"/events/{eid}/instance", {"instance": inst, "expected_version": v}, who)[0] == 409
+    big = {**inst, "guests": [{**inst["guests"][0], "id": f"x{i}"} for i in range(1501)]}
+    assert call("POST", f"/events/{eid}/instance", {"instance": big}, who)[0] == 413
+    long = {**inst, "guests": [{**inst["guests"][0], "notes": "a" * 2001}] + inst["guests"][1:]}
+    assert call("POST", f"/events/{eid}/instance", {"instance": long}, who)[0] == 413
+    assert call("POST", f"/events/{eid}/instance", {"instance": {"guests": "nope"}}, who)[0] == 400
+    # another sandbox can't touch it
+    _, other = sandbox()
+    assert call("POST", f"/events/{eid}/instance", {"instance": inst}, other)[0] == 404
+
+
+def test_generate_returns_a_seeded_guest_list(aws):
+    eid, who = sandbox()
+    code, a = call("POST", f"/events/{eid}/generate", {"guests": 40, "seed": 7}, who)
+    assert code == 200 and len(a["guests"]) == 40
+    assert call("POST", f"/events/{eid}/generate", {"guests": 40, "seed": 7}, who)[1] == a      # deterministic
+    assert call("POST", f"/events/{eid}/generate", {"guests": 5}, who)[0] == 422
+    assert call("POST", f"/events/{eid}/generate", {"guests": 1501}, who)[0] == 422
+    assert call("POST", f"/events/{eid}/generate", {"guests": 40}, None)[0] == 404
+
+
+def test_note_parse_says_which_reader_answered(aws, monkeypatch):
+    from shaadi.nl import ExtractError
+    from shaadi.nl.llm import PRIMARY_MODEL
+    from shaadi_aws import api
+
+    class Refused:
+        model = PRIMARY_MODEL
+
+        def extract(self, *a):
+            raise ExtractError("AccessDeniedException: not available for this account")
+
+    monkeypatch.setattr(api, "_bedrock", {PRIMARY_MODEL: Refused()})
+    eid, who = sandbox()
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    me, other = ev["instance"]["guests"][0], ev["instance"]["guests"][5]
+    code, out = call("POST", f"/events/{eid}/notes/parse",
+                     {"items": [{"guest": me["id"], "note": f"{other['name']} se door rakhna, must"}]}, who)
+    assert code == 200 and out["extractor"] == "rules", out
+    assert out["results"][0]["proposals"], "the rule reader still reads the note"

@@ -474,6 +474,10 @@ Guests and Notes come before Venue because the number of tables depends on how m
   - a deployed end-to-end run (upload → notes → live solve → plan);
   - lab:check, then push.
 
+**Status (Dec 19):**
+- 5c-1 and 5c-2 done (beaf18a). `npm run lab:check` = tsc, lint, build, bundle check, then `lab:shots` over every step and state (mock by default; `--backend local|aws`).
+- 5c-3: the deployed API keeps weddings server-side, so the browser syncs its wedding first (`POST /events/{id}/instance`, validated and size-capped). `POST /events/{id}/generate` added; `/sandbox` returns the WebSocket URL; `/notes/parse` says which reader answered (`bedrock` or the `rules` fallback). No new API Gateway routes: both sit under the authorised `/events/{proxy+}`.
+
 **Risks, known now:**
 - Bedrock is still blocked, so on the deployed site `/notes/parse` falls back to the rule-based extractor. The UI must say which extractor answered, and must not imply Claude read the note.
 - WebSocket batches are capped at 90 KB and 40 events, so a 400-guest run streams many batches. The map applies at most one render per animation frame.

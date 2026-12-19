@@ -24,7 +24,7 @@ const VIEWPORTS = flag("all-viewports") ? [1440, 1024, 768, 390] : [1440, 390];
 const PORT = 9400 + Math.floor(Math.random() * 400);
 
 // --- scenarios: a wedding preset, then optional clicks and waits -----------------------------------------------------
-// steps: ["click", button text] | ["click-prefix", start of button text] | ["wait", ms] | ["until", js expression, timeout ms]
+// steps: ["eval", js] | ["log", js expression] | ["upload", input selector, file path] | ["click", button text] | ["click-prefix", start of button text] | ["wait", ms] | ["until", js expression, timeout ms]
 const SCENARIOS = [
   { id: "landing", hash: "" },
   { id: "guests-empty", preset: "fresh" },
@@ -42,6 +42,19 @@ const SCENARIOS = [
   { id: "solve-done", preset: "solve", wide: true, steps: [["click", "Seat the guests"], ["until", "location.hash.startsWith('#/w/plan')", 180000], ["wait", 1500]] },
   { id: "solve-fails", preset: "solve", faults: { timeout: true }, steps: [["click", "Seat the guests"], ["until", "document.querySelector('.flow-error')", 60000]] },
   { id: "solve-no-plan", preset: "solve", faults: { noPlan: true }, speed: 0, steps: [["click", "Seat the guests"], ["until", "document.querySelector('.flow-error')", 180000]] },
+  { id: "import-template", preset: "fresh", steps: [["upload", "input[type=file]", "public/guest-template.csv"],
+    ["until", "document.querySelector('.import-result')", 30000], ["log", "document.querySelector('.import-result').innerText"],
+    ["click", "Use these guests"], ["until", "location.hash === '#/w/notes'", 5000]] },
+  { id: "solve-socket-cut", preset: "solve", wide: true, steps: [
+    ["eval", "window.__ws = []; { const O = WebSocket; window.WebSocket = class extends O { constructor(...a) { super(...a); window.__ws.push(this); } }; } true"],
+    ["click", "Seat the guests"], ["wait", 6000], ["log", "window.__ws.length + ' socket(s) open, closing them'"],
+    ["eval", "window.__ws.forEach((w) => w.close()); true"],
+    ["until", "location.hash.startsWith('#/w/plan')", 300000], ["wait", 2500], ["log", "document.querySelector('.hash')?.textContent"]] },
+  { id: "solve-live-aws", preset: "solve", wide: true, steps: [["click", "Seat the guests"], ["wait", 20000],
+    ["log", "document.querySelector('.solve-head')?.innerText.replace(/\\n/g, ' | ')"], ["wait", 10000],
+    ["log", "document.querySelector('.solve-head')?.innerText.replace(/\\n/g, ' | ')"]] },
+  { id: "solve-hash", preset: "solve", wide: true, steps: [["click", "Seat the guests"],
+    ["until", "location.hash.startsWith('#/w/plan')", 300000], ["wait", 2500], ["log", "document.querySelector('.hash')?.textContent"]] },
   { id: "plan", preset: "plan" },
   { id: "plan-stale", preset: "stale" },
 ];
@@ -149,6 +162,14 @@ async function shoot(c, sc, vw) {
       const ok = await evaluate(c, `(() => { const b = [...document.querySelectorAll("button")].find((x) => ${match} && !x.disabled); b?.click(); return !!b; })()`);
       if (!ok) throw new Error(`no enabled button "${a}"`);
     }
+    if (kind === "eval") await evaluate(c, a);
+    if (kind === "log") console.log(`       ${sc.id}: ${a} = ${JSON.stringify(await evaluate(c, a))}`);
+    if (kind === "upload") {
+      const { root } = await c.send("DOM.getDocument", { depth: -1, pierce: true });
+      const { nodeId } = await c.send("DOM.querySelector", { nodeId: root.nodeId, selector: a });
+      if (!nodeId) throw new Error(`no element ${a}`);
+      await c.send("DOM.setFileInputFiles", { nodeId, files: [resolve(b)] });
+    }
     if (kind === "until") {
       const end = Date.now() + b;
       while (!(await evaluate(c, `!!(${a})`).catch(() => false))) {
@@ -180,6 +201,7 @@ mkdirSync(OUT, { recursive: true });
 const chrome = await launch();
 const c = await connect(chrome.ws);
 await c.send("Page.enable");
+await c.send("DOM.enable");
 await c.send("Runtime.enable");
 const rows = [];
 let failed = 0;

@@ -209,6 +209,7 @@ export class ShaadiStack extends cdk.Stack {
       timeout: cdk.Duration.seconds(29),
       environment: {
         ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn, SOLVER_FUNCTION: solverFn.functionName,
+        WS_URL: wsStage.url,          // handed to browsers with their sandbox token, for live solves
         // Note parser: Claude Sonnet 5 through an India-only inference profile (guest names stay in India).
         // A second extraction (SHAADI_NL_SECOND) is off: on the eval it added review work without catching more.
         SHAADI_NL_PRIMARY: "in.anthropic.claude-sonnet-5",

@@ -153,7 +153,7 @@ def create_sandbox(who, body, query):
     inst = demo_instance()                            # the measured lawn, laid out (same as the website's replay)
     meta = store().create_event("Demo wedding: Sharma × Verma", inst, sandbox=True)
     token = store().create_sandbox_token(meta)
-    return {"token": token, "event_id": meta["id"], "expires_at": meta["expires_at"]}
+    return {"token": token, "event_id": meta["id"], "expires_at": meta["expires_at"], "ws_url": os.environ.get("WS_URL")}
 
 
 @route("GET", "/events")
@@ -203,6 +203,44 @@ def post_actions(who, body, query, eid):
     meta = store().update_instance(eid, expected, new)
     return {"instance_version": meta["instance_version"], "issues": [i.model_dump() for i in issues],
             "instance_hash": instance_hash(new)}
+
+
+MAX_RELATIONS, MAX_ZONES, MAX_HEATERS = 20_000, 300, 60
+
+
+@route("POST", "/events/{eid}/instance")
+def replace_instance(who, body, query, eid):
+    """Replace the wedding with the one the browser holds (the step-by-step flow keeps its wedding client-side and
+    syncs it before each server call). Validated in full, size-capped, optimistic lock as for actions."""
+    meta = _event(eid, who)
+    inst = Instance.model_validate(body.get("instance") or {})
+    v = inst.venue
+    if len(inst.guests) > MAX_GUESTS or len(inst.relations) > MAX_RELATIONS:
+        raise HttpError(413, f"at most {MAX_GUESTS} guests and {MAX_RELATIONS} relations per wedding")
+    if len(v.zones) > MAX_ZONES or len(v.heaters) > MAX_HEATERS or len(v.landmarks) > MAX_LANDMARKS or \
+            len(v.areas) > MAX_AREAS:
+        raise HttpError(413, f"at most {MAX_ZONES} tables, {MAX_HEATERS} heaters, {MAX_LANDMARKS} items and "
+                             f"{MAX_AREAS} areas")
+    if any(len(g.notes) > MAX_NOTE_CHARS for g in inst.guests):
+        raise HttpError(413, f"notes are limited to {MAX_NOTE_CHARS} characters")
+    inst = inst.model_copy(update={"venue": v.model_copy(update={"backdrop": None})})   # the image stays in the browser
+    expected = int(body.get("expected_version", meta["instance_version"]))
+    meta = store().update_instance(eid, expected, inst)
+    return {"instance_version": meta["instance_version"], "instance_hash": instance_hash(inst)}
+
+
+@route("POST", "/events/{eid}/generate")
+def generate_guests(who, body, query, eid):
+    """A seeded synthetic guest list (not saved): the flow's "random wedding" choice."""
+    from shaadi.generator import GenConfig, generate
+    _event(eid, who)
+    n, seed = int(body.get("guests", 120)), int(body.get("seed", 1))
+    if not 10 <= n <= MAX_GUESTS or not 0 <= seed < 2**31:
+        raise HttpError(422, f"between 10 and {MAX_GUESTS} guests")
+    inst = generate(seed, GenConfig(guests=n))
+    return {"guests": [g.model_dump(mode="json") for g in inst.guests],
+            "relations": [r.model_dump(mode="json") for r in inst.relations],
+            "settings": inst.settings.model_dump(mode="json")}
 
 
 @route("POST", "/events/{eid}/uploads")
@@ -427,7 +465,10 @@ def parse_notes(who, body, query, eid):
     meta = _event(eid, who)
     inst = store().instance(meta)
     res = _parse_all(meta, inst, _note_items(body, inst))
-    return {"instance_version": meta["instance_version"], "results": [r.to_json() for r in res]}
+    # which reader answered: Claude on Bedrock, or the rule reader it falls back to when Bedrock refuses
+    claude = any((r.extractors.get(PRIMARY_MODEL) or {}).get("ok") for r in res)
+    return {"instance_version": meta["instance_version"], "extractor": "bedrock" if claude else "rules",
+            "results": [r.to_json() for r in res]}
 
 
 @route("POST", "/events/{eid}/notes/confirm")

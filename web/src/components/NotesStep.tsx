@@ -94,7 +94,7 @@ export default function NotesStep({ instance, explain, onApplied, onSkip }: Prop
       if (errors.length) throw new Error(errors.map((x) => x.message).join(" "));
       // the notes were read: keep them on the guests so a later visit starts from the same text
       const notes = new Map(items.map((x) => [x.guest, x.note]));
-      onApplied({ ...res.instance, guests: res.instance.guests.map((g) => (notes.has(g.id) ? { ...g, notes: notes.get(g.id)! } : g)) });
+      onApplied({ ...res.instance, venue: { ...res.instance.venue, backdrop: instance.venue.backdrop }, guests: res.instance.guests.map((g) => (notes.has(g.id) ? { ...g, notes: notes.get(g.id)! } : g)) });
     } catch (e) {
       setError(explain(e));
     } finally {

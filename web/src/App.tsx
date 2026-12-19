@@ -6,7 +6,7 @@ import VenueEditor from "./components/VenueEditor";
 import { buildModel, lastPass } from "./lib/plan";
 import { frames as toFrames, parseJsonl } from "./lib/replay";
 import type { Instance, SolverEvent } from "./lib/types";
-import { STEPS, type Step } from "./lib/wedding";
+import { freshWedding, loadWedding, nextStep, saveWedding, STEPS, type Step } from "./lib/wedding";
 
 // the lab exists only in development builds: in production this is null and the import is dropped
 const Lab = import.meta.env.DEV ? lazy(() => import("./lab/Lab")) : null;
@@ -44,7 +44,7 @@ export default function App() {
   if (Lab && route === "lab") return <Suspense fallback={null}><Lab /></Suspense>;
   if (error) return <p className="load-error">{error}</p>;
   if (!data || !model) return <div className="loading" aria-busy="true" />;
-  if (route.startsWith("w/") && import.meta.env.DEV) {
+  if (route.startsWith("w/")) {
     const step = route.slice(2) as Step;
     return <Flow step={STEPS.includes(step) ? step : "guests"} demo={data} go={goStep} />;
   }
@@ -54,5 +54,12 @@ export default function App() {
   }
   return route === "plan"
     ? <Planner model={model} events={data.events} frames={fr} onHome={() => go("")} onVenue={() => go("venue")} />
-    : <Landing model={model} frames={fr} onOpen={() => go("plan")} />;
+    : <Landing model={model} frames={fr} onOpen={() => go("plan")}
+               onPlan={() => {
+                 // carry on with a wedding in progress; otherwise start from an empty guest list
+                 const w = loadWedding();
+                 const started = w && w.source !== "demo";
+                 if (!started) saveWedding(freshWedding(data.instance));
+                 goStep(started ? nextStep(w) : "guests");
+               }} />;
 }

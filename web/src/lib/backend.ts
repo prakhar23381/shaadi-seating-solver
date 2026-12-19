@@ -1,9 +1,9 @@
 // One interface for everything the flow asks of a server, with three implementations:
 // - local: scripts/dev_api.py through Vite's /api proxy (real solvers, streamed over server-sent events);
 // - mock:  no network; replays the recorded demo run with its real timing, canned import and parser answers;
-// - aws:   the deployed API (live streaming over the WebSocket arrives in 5c-3; until then it polls and replays).
+// - aws:   the deployed API: the wedding synced to a sandbox event, solves streamed over the WebSocket, polling as fallback.
 // The lab picks one and can inject faults into any of them (withFaults).
-import { deployed, runLayout, runSolve, SolverUnavailable, type LayoutResponse } from "./api";
+import { API, ApiError, deployed, request, sandbox, SolverUnavailable, type LayoutResponse, type Sandbox } from "./api";
 import { labConfig, type Faults } from "./lab";
 import { parseJsonl } from "./replay";
 import type { Guest, Instance, SolverEvent } from "./types";
@@ -237,22 +237,134 @@ const mock: Backend = {
 };
 
 // --- aws (deployed) ------------------------------------------------------------------------------------------------
-const notYet = () => Promise.reject(new NotAvailable("Not on the deployed site yet (arrives in 5c-3). Use Local or Mock."));
+// The deployed API keeps each wedding server-side (a sandbox event), while the flow keeps it in the browser. Before
+// each call the browser's wedding is uploaded if it changed since the last upload; the server checks it in full.
+const notYet = () => Promise.reject(new NotAvailable("Set VITE_API_URL to the deployed API to use AWS from here."));
+const DONE = ["proposed", "reproduced", "no_plan", "stale", "failed"];
+let synced: { event: string; json: string; version: number } | null = null;
+
+async function sync(inst: Instance): Promise<{ s: Sandbox; version: number }> {
+  const s = await sandbox();
+  const body = forSolver(inst);
+  const json = JSON.stringify(body);
+  if (synced?.event === s.event_id && synced.json === json) return { s, version: synced.version };
+  const current = async () =>
+    (await request<{ event: { instance_version: number } }>(`${API}/events/${s.event_id}`, "GET", undefined, s.token)).event.instance_version;
+  let version = synced?.event === s.event_id ? synced.version : await current();
+  let r: { instance_version: number };
+  try {
+    r = await request(`${API}/events/${s.event_id}/instance`, "POST", { instance: body, expected_version: version }, s.token);
+  } catch (e) {
+    if (!(e instanceof ApiError && e.status === 409)) throw e;
+    version = await current();                    // another tab moved it on: the browser's copy wins, as the flow owns it
+    r = await request(`${API}/events/${s.event_id}/instance`, "POST", { instance: body, expected_version: version }, s.token);
+  }
+  synced = { event: s.event_id, json, version: r.instance_version };
+  return { s, version: r.instance_version };
+}
+
+function openSocket(url: string, ms: number): Promise<WebSocket | null> {
+  return new Promise((res) => {
+    let ws: WebSocket;
+    try { ws = new WebSocket(url); } catch { return res(null); }
+    const t = setTimeout(() => { ws.close(); res(null); }, ms);
+    ws.onopen = () => { clearTimeout(t); res(ws); };
+    ws.onerror = () => { clearTimeout(t); res(null); };
+  });
+}
+
+type WsMsg = { type: string; run_id?: string; events?: SolverEvent[]; status?: string };
+
 const aws: Backend = {
   id: "aws",
   label: deployed ? "AWS (deployed API)" : "AWS (set VITE_API_URL to use)",
-  layout: (inst) => (deployed ? runLayout(inst) : notYet()),
-  async solve(inst, onEvents) {
+  async layout(inst) {
     if (!deployed) return notYet();
-    const res = await runSolve(inst);
-    onEvents(res.events);
-    return { status: res.status, events: res.events, live: false };
+    const { s } = await sync(inst);
+    return request(`${API}/events/${s.event_id}/layout`, "POST", { venue: forSolver(inst).venue, layout: inst.layout, save: false }, s.token);
   },
-  importSheet: notYet,
-  generate: notYet,
-  parseNotes: notYet,
-  confirmNote: notYet,
-  apply: notYet,
+  async solve(inst, onEvents, signal) {
+    if (!deployed) return notYet();
+    const { s } = await sync(inst);
+    // connect before starting the run, so no event is missed; anything that arrives before we know the run id waits
+    const ws = s.ws_url ? await openSocket(`${s.ws_url}?event=${encodeURIComponent(s.event_id)}&token=${encodeURIComponent(s.token)}`, 5000) : null;
+    let runId: string | null = null;
+    const early: WsMsg[] = [];
+    const shown: SolverEvent[] = [];
+    let finished = false;
+    let heard = Date.now();
+    const handle = (m: WsMsg) => {
+      if (m.run_id !== runId) return;
+      if (m.type === "events" && m.events?.length) { shown.push(...m.events); onEvents(m.events); }
+      if (m.type === "run.done") finished = true;
+    };
+    if (ws) ws.onmessage = (e) => {
+      heard = Date.now();
+      try { const m = JSON.parse(e.data as string) as WsMsg; if (runId) handle(m); else early.push(m); } catch { /* not ours */ }
+    };
+    const run = (path = "") => `${API}/events/${s.event_id}/runs/${runId}${path}`;
+    try {
+      ({ run_id: runId } = await request<{ run_id: string }>(`${API}/events/${s.event_id}/solve`, "POST",
+                                                             { seeds: [1], fresh: true, trigger: "step-by-step flow" }, s.token));
+      early.forEach(handle);
+      // live until the run says it's done; if the socket closes or goes quiet for 10 s, also poll the run's status
+      const end = Date.now() + 5 * 60_000;
+      for (let tick = 0; !finished; tick++) {
+        if (Date.now() > end) throw new Error("the solve took longer than five minutes");
+        await sleep(1000, signal);
+        const quiet = !ws || ws.readyState !== WebSocket.OPEN || Date.now() - heard > 10_000;
+        if (quiet && tick % 2 === 1) {
+          const { run: r } = await request<{ run: { status: string } }>(run(), "GET", undefined, s.token);
+          if (DONE.includes(r.status)) finished = true;
+        }
+      }
+    } finally {
+      ws?.close();
+    }
+    const [{ run: r }, { events }] = await Promise.all([
+      request<{ run: { status: string; message?: string } }>(run(), "GET", undefined, s.token),
+      request<{ events: SolverEvent[] }>(run("/events"), "GET", undefined, s.token),
+    ]);
+    // the saved log is the record; whatever the socket missed is shown now
+    if (events.length > shown.length) onEvents(events.slice(shown.length));
+    if (r.status === "failed") throw new Error(r.message || "the solve failed on the server");
+    const status = r.status === "proposed" || r.status === "reproduced" ? "feasible" : r.status;
+    return { status, events, live: shown.length >= events.length };
+  },
+  async importSheet(file) {
+    if (!deployed) return notYet();
+    const s = await sandbox();
+    const { key, url } = await request<{ key: string; url: string }>(`${API}/events/${s.event_id}/uploads`, "POST", { filename: file.name }, s.token);
+    const put = await fetch(url, { method: "PUT", body: file }).catch(() => null);
+    if (!put?.ok) throw new Error(`the upload failed${put ? ` (HTTP ${put.status})` : ""}; try again`);
+    const r = await request<Omit<ImportResult, "guests">>(`${API}/events/${s.event_id}/import`, "POST", { key, filename: file.name }, s.token);
+    const add = r.actions.find((a) => a.type === "add_guests");
+    return { ...r, guests: (add?.guests as Guest[] | undefined) ?? [], actions: r.actions.filter((a) => a !== add) };
+  },
+  async generate(guests, seed) {
+    if (!deployed) return notYet();
+    const s = await sandbox();
+    return request(`${API}/events/${s.event_id}/generate`, "POST", { guests, seed }, s.token);
+  },
+  async parseNotes(inst, items) {
+    if (!deployed) return notYet();
+    const { s } = await sync(inst);
+    return request(`${API}/events/${s.event_id}/notes/parse`, "POST", { items }, s.token);
+  },
+  async confirmNote(inst, guest, note, accept) {
+    if (!deployed) return notYet();
+    const { s } = await sync(inst);
+    return request(`${API}/events/${s.event_id}/notes/confirm`, "POST", { guest, note, accept }, s.token);
+  },
+  async apply(inst, actions) {
+    if (!deployed) return notYet();
+    const { s, version } = await sync(inst);
+    const r = await request<{ instance_version: number; issues: Issue[] }>(
+      `${API}/events/${s.event_id}/actions`, "POST", { actions, expected_version: version }, s.token);
+    const ev = await request<{ instance: Instance }>(`${API}/events/${s.event_id}`, "GET", undefined, s.token);
+    synced = { event: s.event_id, json: JSON.stringify(forSolver(ev.instance)), version: r.instance_version };
+    return { instance: ev.instance, issues: r.issues };
+  },
 };
 
 // --- faults --------------------------------------------------------------------------------------------------------

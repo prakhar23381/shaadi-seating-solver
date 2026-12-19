@@ -5,7 +5,9 @@ plans change, and explains every decision. Every plan is deterministic: the same
 
 Built for WeMakeDevs × AWS Winter Hacks (Bharat Builds Tour), 17–20 December 2026. Full design: [PLAN.md](PLAN.md).
 
-> Work in progress. A "For judges" section with the demo link will go here.
+**Live site: https://shaadi-seating-solver-cy5ek7.amplify.app**
+
+> Work in progress. A fuller "For judges" section will go here.
 
 ## Layout
 

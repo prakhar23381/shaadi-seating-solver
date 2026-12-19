@@ -3,7 +3,8 @@ import { Badge, Badges, Card, Info } from "./ui";
 import type { ChangeEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Area, Instance, Landmark, LandmarkKind, LayoutSpec, SolverEvent, TableType, Venue } from "../lib/types";
 import { backend } from "../lib/backend";
-import { deployed, runLayout, runSolve, SolverUnavailable, type LayoutResponse } from "../lib/api";
+import { deployed, SolverUnavailable, type LayoutResponse } from "../lib/api";
+import { joinRuns } from "../lib/wedding";
 import { CHAIR_R, chairSpots, isRect, metres, sightlines, tableR, tableSize, viewBox, walkways } from "../lib/venue";
 import { zoneWarmth } from "../lib/warmth";
 
@@ -182,7 +183,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
     setError(null);
     try {
       const empty = { ...draft, venue: { ...v, zones: [], heaters: spec.heaters_available === null ? v.heaters : [] } };
-      const res = onPlaced ? await backend().layout(empty) : await runLayout(empty);
+      const res = await backend().layout(empty);
       setResult(res);
       if (res.venue && res.status !== "invalid" && res.status !== "no_room") {
         setDraft((d) => ({ ...d, venue: { ...res.venue, backdrop: d.venue.backdrop } }));
@@ -200,12 +201,12 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
     setBusy("seat");
     setError(null);
     try {
-      const res = await runSolve(draft);
+      const res = await backend().solve(draft, () => {});
       if (res.status !== "optimal" && res.status !== "feasible") {
         setError(`No seating plan fits this layout (${res.status}). Check the solver log, or add seats or heaters.`);
         return;
       }
-      onSeated(draft, [...(result?.events ?? []), ...res.events]);
+      onSeated(draft, joinRuns(result?.events ?? [], res.events));
     } catch (e) {
       setError(e instanceof SolverUnavailable ? unavailable : `The seating solver failed: ${(e as Error).message}`);
     } finally {
