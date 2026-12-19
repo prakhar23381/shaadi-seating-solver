@@ -1,0 +1,15 @@
+name,side,household,age,rsvp,wheelchair,walker,health,diet,languages,notes
+Kamla Devi Sharma,bride,Sharma elders,84,yes,,yes,yes,veg,hindi,
+Ramesh Sharma,bride,Sharma elders,81,yes,yes,,,veg,hindi,
+Rakesh Sharma,bride,Sharma 1,56,yes,,,,veg,"hindi, english",Rakesh ko Suresh Gupta se door rakhna
+Sunita Sharma,bride,Sharma 1,52,yes,,,,veg,hindi,
+Anjali Sharma,bride,Sharma 1,24,yes,,,,nonveg,"hindi, english",
+Suresh Gupta,bride,Gupta,58,yes,,,,veg,hindi,
+Meena Gupta,bride,Gupta,55,yes,,,,jain,hindi,
+Harbhajan Singh,groom,Singh elders,79,yes,,yes,,nonveg,punjabi,
+Gurpreet Kaur,groom,Singh elders,76,yes,,,yes,veg,punjabi,
+Manpreet Singh,groom,Singh 1,48,yes,,,,nonveg,"punjabi, hindi",Manpreet aur Rakesh Sharma purane dost hain
+Simran Kaur,groom,Singh 1,45,yes,,,,veg,"punjabi, hindi",
+Arjun Singh,groom,Singh 1,19,maybe,,,,nonveg,english,
+Neha Kapoor,both,Kapoor,29,yes,,,,veg,english,
+Rohan Kapoor,both,Kapoor,31,no,,,,nonveg,english,

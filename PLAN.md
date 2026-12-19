@@ -390,6 +390,100 @@ Times are budgets, not estimates: if a phase runs 50% over, cut scope inside it.
 
 **Checkpoint (Sun ~11 AM):** Phases 0–5 = a complete, winning-quality submission. Everything after this is extra.
 
+### Phase 5c: Run it from the browser, as one flow, tuned in a lab (Sat → Sun midday, ~10 h)
+**Goal:** a visitor goes from "my wedding" to a live-solved, explained plan in one sequence of steps, on the deployed site. Every screen and state can be tweaked locally in a lab before anything is pushed.
+
+**Today's gaps:**
+1. The planner can't start a run.
+2. The Venue tab polls every 2 s and replays the result afterwards; the WebSocket API is deployed but the frontend never connects.
+3. Only the demo's 146 guests can be used.
+
+**Backend that already exists (reuse, don't rebuild):**
+- `POST /events/{id}/uploads` + `/import`: CSV/XLSX through `sheet.import_sheet`, with issues listed.
+- `/notes/parse` and `/notes/confirm`: proposals, checks and flags, at most 10 notes per call.
+- `/solve`, `/runs/{run}` and `/runs/{run}/events`.
+- The WebSocket at `?event=&token=`: `WsPoster` sends batches every quarter second.
+- Sandbox tokens.
+
+**Flow.** One stepper, hash routes `#/w/<step>`, one `Wedding` store (useReducer, saved to sessionStorage):
+```
+Landing ── "Plan a wedding" ──▶ 1 Guests ▶ 2 Notes ▶ 3 Venue ▶ 4 Solve (live) ▶ 5 Plan
+        └─ "Open the demo"  ───────────────────────────────────────────────────▶ 5 Plan (prefilled)
+```
+Guests and Notes come before Venue because the number of tables depends on how many guests there are. New guests clear the placed tables but keep the room.
+1. **Guests:**
+   - Choose the demo list, upload a CSV/XLSX, or generate N random guests (seeded).
+   - The import result shows as badges: guests, households, at-risk, 65+, issues.
+   - A compact table with need glyphs.
+   - A downloadable template CSV.
+2. **Notes:**
+   - The guests' notes column, plus a free-text box.
+   - Parse produces one card per proposal: rule badge, guest chips, confirm/reject.
+   - Flags (models disagree, only one model found it) are red badges, and hard rules must be confirmed one by one.
+   - Unparsed clauses are listed.
+   - The step can be skipped.
+3. **Venue:** today's editor, inside the stepper. Continue is enabled once the layout check passes.
+4. **Solve (live):**
+   - Connect the WebSocket **before** `POST /solve`, then render events as they arrive: seats fill on the map, the stage strip advances, Decisions scrolls. A Cancel button stops the wait.
+   - If the socket fails or goes quiet for 10 s, fall back to polling (today's code) without losing state.
+   - Done hands the full event log to step 5.
+5. **Plan:**
+   - Today's planner, plus Re-solve (back to 4 with the same inputs), Accept/Reject and Export CSV (table, seat, guest).
+   - The hash and "0 broken" stay.
+
+**Rules for the flow:**
+- Going back and editing a step marks every later step stale (badge). Nothing is silently recomputed.
+- The demo path never touches the network, so it always works.
+
+**Transport.** One `Backend` interface in `lib/backend.ts`, with three implementations behind it:
+- **Aws:** the deployed API plus the WebSocket.
+- **Local:** `scripts/dev_api.py`, extended with `/import`, `/notes/parse` and an SSE `/solve/stream` that yields `EventLog` events as they happen. The note parser uses the Claude CLI there, as in 5a.
+- **Mock:** scripted. It replays recorded runs with their real timing at 1×/4×/instant, returns canned import results and parser proposals, and can inject faults.
+
+**Frontend lab** (`#/lab`, in dev builds only: behind `import.meta.env.DEV`, so it is tree-shaken out of the Amplify build):
+- **Scenario bar:**
+  - backend (Mock / Local / AWS);
+  - dataset: demo 146, small 40, large 400, all elders, one heater, strong wind, infeasible;
+  - faults: socket drops at 30%, slow import, parser down, no_plan, timeout, 413 note too long.
+- **Step jumper:** open any step in any state (empty, loading, error, partial, done) with the scenario applied, so the error and empty screens get designed too.
+- **Viewport presets:** 1440 / 1024 / 768 / 390, as a framed iframe.
+- **Token panel:**
+  - live sliders and colour pickers for the `:root` variables (palette, warmth scale, type scale, radius, motion speed);
+  - "Copy CSS" exports the changed block to paste into `index.css`;
+  - "Reset" restores the defaults.
+- **Playback panel:** event speed, pause, and step one event or one batch at a time.
+- **Gallery:** Badge/Card/Tip/Stat/Chair glyphs in every tone and state.
+- **`npm run lab:shots`:** a headless-Chrome script that walks every step × state × viewport and writes a PNG contact sheet for review.
+
+**Before every deploy, `npm run lab:check`:** tsc, lint, build, then a scripted run of the whole flow against Mock and against Local (dev_api), then lab:shots. Push only after it passes and the shots look right.
+
+**Sub-phases (ask before each):**
+- **5c-1 (~3 h), foundations:**
+  - the `Backend` interface with Mock and Local;
+  - the dev_api additions (import, notes, SSE stream);
+  - the Wedding store and stepper shell;
+  - the lab shell with scenario bar, token panel and gallery.
+- **5c-2 (~4 h), screens:**
+  - Guests and Notes steps;
+  - the Venue and Plan steps moved into the flow;
+  - the live Solve step against Mock and Local;
+  - the lab step jumper and lab:shots.
+- **5c-3 (~3 h), AWS:**
+  - the Aws backend (WebSocket first, polling fallback);
+  - presigned upload;
+  - a deployed end-to-end run (upload → notes → live solve → plan);
+  - lab:check, then push.
+
+**Risks, known now:**
+- Bedrock is still blocked, so on the deployed site `/notes/parse` falls back to the rule-based extractor. The UI must say which extractor answered, and must not imply Claude read the note.
+- WebSocket batches are capped at 90 KB and 40 events, so a 400-guest run streams many batches. The map applies at most one render per animation frame.
+- Uploads go straight to S3 through a presigned URL, so the bucket's CORS needs checking.
+
+**Exit criteria:**
+- On the deployed site, someone who hasn't seen it can upload the template CSV, add the note "Chachu ko Fufaji se door rakhna", confirm the rule, watch the solve fill seats live, and open a guest's reason without help.
+- Killing the socket mid-run still ends on the same plan hash.
+- The lab is absent from the production bundle (grep the built JS for lab-only text such as "Copy CSS").
+
 ### Phase 6: Extras, in priority order (Sun, until 3 PM)
 **Goal:** the most impressive extras that fit. Stop at 3 PM wherever you are.
 1. Event-driven changes: EventBridge Pipes (DynamoDB Stream → filter) → bus → SQS debounce → proposed plan.

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge, Badges, Card, Info } from "./ui";
 import type { ChangeEvent, PointerEvent as ReactPointerEvent } from "react";
 import type { Area, Instance, Landmark, LandmarkKind, LayoutSpec, SolverEvent, TableType, Venue } from "../lib/types";
+import { backend } from "../lib/backend";
 import { deployed, runLayout, runSolve, SolverUnavailable, type LayoutResponse } from "../lib/api";
 import { CHAIR_R, chairSpots, isRect, metres, sightlines, tableR, tableSize, viewBox, walkways } from "../lib/venue";
 import { zoneWarmth } from "../lib/warmth";
@@ -11,6 +12,8 @@ interface Props {
   onSeated: (instance: Instance, events: SolverEvent[]) => void;
   onHome: () => void;
   onSeating: () => void;
+  /** In the step-by-step flow: no own header, and the primary button hands the placed tables to the Solve step. */
+  onPlaced?: (instance: Instance, layoutEvents: SolverEvent[]) => void;
 }
 
 type Item = { kind: "lm"; i: number } | { kind: "area"; i: number } | { kind: "backdrop" };
@@ -59,7 +62,7 @@ function MetreInput({ label, dm, onDm, min = 0.2, max = 300 }: { label: string; 
   );
 }
 
-export default function VenueEditor({ instance, onSeated, onHome, onSeating }: Props) {
+export default function VenueEditor({ instance, onSeated, onHome, onSeating, onPlaced }: Props) {
   const [draft, setDraft] = useState<Instance>(() => ({ ...instance, layout: instance.layout ?? DEFAULT_SPEC }));
   const [sel, setSel] = useState<Item | null>(null);
   const [stale, setStale] = useState(false);
@@ -179,7 +182,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating }: P
     setError(null);
     try {
       const empty = { ...draft, venue: { ...v, zones: [], heaters: spec.heaters_available === null ? v.heaters : [] } };
-      const res = await runLayout(empty);
+      const res = onPlaced ? await backend().layout(empty) : await runLayout(empty);
       setResult(res);
       if (res.venue && res.status !== "invalid" && res.status !== "no_room") {
         setDraft((d) => ({ ...d, venue: { ...res.venue, backdrop: d.venue.backdrop } }));
@@ -193,6 +196,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating }: P
     }
   };
   const seat = async () => {
+    if (onPlaced) return onPlaced(draft, result?.events ?? []);
     setBusy("seat");
     setError(null);
     try {
@@ -218,8 +222,8 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating }: P
   const story = result?.events.filter((e) => e.kind !== "layout.family") ?? [];
 
   return (
-    <div className="editor">
-      <header className="bar">
+    <div className={onPlaced ? "editor in-flow" : "editor"}>
+      {!onPlaced && <header className="bar">
         <button className="word" onClick={onHome} aria-label="Shaadi Seating, back to the overview">Shaadi Seating</button>
         <span className="bar-event">{draft.event_name.replace("Demo wedding: ", "")}</span>
         <span className="spacer" />
@@ -230,7 +234,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating }: P
         </div>
         <span className="spacer" />
         <Badges><Badge>{metres(W)} × {metres(D)}</Badge><Badge>{seatsNeeded} guests</Badge></Badges>
-      </header>
+      </header>}
 
       <div className="ed-panes">
         <aside className="ed-side" aria-label="Venue details">
@@ -479,7 +483,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating }: P
             <div className="ed-next">
               <Badges><Badge>{v.zones.length} tables</Badge><Badge tone={seatsPlaced >= seatsNeeded ? "met" : "unmet"}>{seatsPlaced} seats / {seatsNeeded} guests</Badge></Badges>
               <button className="btn primary" onClick={seat} disabled={busy !== null}>
-                {busy === "seat" ? (deployed ? "Seating the guests on AWS (about a minute)…" : "Seating the guests (about 30 s)…") : "Seat the guests"}
+                {onPlaced ? "Continue to solve" : busy === "seat" ? (deployed ? "Seating the guests on AWS (about a minute)…" : "Seating the guests (about 30 s)…") : "Seat the guests"}
               </button>
             </div>
           )}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Venue, { type Lens } from "./Venue";
 import GuestSearch from "./GuestSearch";
 import Inspector from "./Inspector";
@@ -18,12 +18,16 @@ interface Props {
   frames: Frame[];
   onHome: () => void;
   onVenue: () => void;
+  /** extra buttons for the end of the top bar (the flow's Re-solve and Export) */
+  actions?: ReactNode;
+  /** inside the step-by-step flow, which has its own wordmark bar */
+  embedded?: boolean;
 }
 
 export type Selection = { kind: "guest"; id: string } | { kind: "table"; id: string } | null;
 
 /** The map is the screen: controls in the top bar, the inspector and the decision timeline in the right column. */
-export default function Planner({ model, events, frames, onHome, onVenue }: Props) {
+export default function Planner({ model, events, frames, onHome, onVenue, actions, embedded = false }: Props) {
   // #/plan?guest=g0001, ?table=Z07 or ?view=tables opens there (handy for links and the demo video)
   const [view, setView] = useState<"floor" | "tables">(
     () => (new URLSearchParams(window.location.hash.split("?")[1] ?? "").get("view") === "tables" ? "tables" : "floor"));
@@ -74,9 +78,11 @@ export default function Planner({ model, events, frames, onHome, onVenue }: Prop
   return (
     <div className="planner">
       <header className="bar">
-        <button className="word" onClick={onHome} aria-label="Shaadi Seating, back to the overview">Shaadi Seating</button>
-        <span className="bar-event">{model.instance.event_name.replace("Demo wedding: ", "")}, {model.attending.length} guests</span>
-        <span className="spacer" />
+        {!embedded && <>
+          <button className="word" onClick={onHome} aria-label="Shaadi Seating, back to the overview">Shaadi Seating</button>
+          <span className="bar-event">{model.instance.event_name.replace("Demo wedding: ", "")}, {model.attending.length} guests</span>
+          <span className="spacer" />
+        </>}
         <div className="seg" role="group" aria-label="Mode">
           <button aria-pressed={view === "floor"} onClick={() => setView("floor")}>Plan</button>
           <button aria-pressed={false} onClick={onVenue}>Venue</button>
@@ -96,6 +102,7 @@ export default function Planner({ model, events, frames, onHome, onVenue }: Prop
             {scaled && <button className="layer sight" aria-pressed={showSight} onClick={() => setShowSight((v) => !v)}><i aria-hidden />Sightlines</button>}
           </>
         )}
+        {actions}
       </header>
 
       <div className="work">

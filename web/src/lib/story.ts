@@ -211,7 +211,7 @@ export function stageBars(events: SolverEvent[], m: Model): { bars: StageBar[]; 
       : key === "social"
         ? `Score ${d.social}, ${proven ? "proven best" : `best in ${time}`}`
         : `${knowSomeone(m, d.neg_lonely ?? 0).join(" of ")} know someone`;
-    bars.push({ key, title, start: at(s), end: e >= 0 ? at(e) : at(s), from: s, to: e >= 0 ? e : s, proven, result });
+    bars.push({ key, title, start: at(s), end: e >= 0 ? at(e) : at(s), from: s, to: e >= 0 ? e : events.length, proven, result });
   }
   const v = events.findIndex((e) => e.phase === "VERIFY");
   if (v >= 0) {

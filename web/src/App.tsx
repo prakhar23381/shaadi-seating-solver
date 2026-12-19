@@ -1,10 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import Flow from "./components/Flow";
 import Landing from "./components/Landing";
 import Planner from "./components/Planner";
 import VenueEditor from "./components/VenueEditor";
 import { buildModel, lastPass } from "./lib/plan";
 import { frames as toFrames, parseJsonl } from "./lib/replay";
 import type { Instance, SolverEvent } from "./lib/types";
+import { STEPS, type Step } from "./lib/wedding";
+
+// the lab exists only in development builds: in production this is null and the import is dropped
+const Lab = import.meta.env.DEV ? lazy(() => import("./lab/Lab")) : null;
 
 function useRoute(): [string, (r: string) => void] {
   const [route, setRoute] = useState(() => window.location.hash.replace(/^#\/?/, "").split("?")[0]);
@@ -13,7 +18,8 @@ function useRoute(): [string, (r: string) => void] {
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  return [route, (r) => { window.location.hash = r ? `/${r}` : ""; window.scrollTo(0, 0); }];
+  const go = useCallback((r: string) => { window.location.hash = r ? `/${r}` : ""; window.scrollTo(0, 0); }, []);
+  return [route, go];
 }
 
 export default function App() {
@@ -33,8 +39,15 @@ export default function App() {
   const model = useMemo(() => (data ? buildModel(data.instance) : null), [data]);
   const fr = useMemo(() => (data ? toFrames(data.events) : []), [data]);
 
+  const goStep = useCallback((s: Step | null) => go(s ? `w/${s}` : ""), [go]);
+
+  if (Lab && route === "lab") return <Suspense fallback={null}><Lab /></Suspense>;
   if (error) return <p className="load-error">{error}</p>;
   if (!data || !model) return <div className="loading" aria-busy="true" />;
+  if (route.startsWith("w/") && import.meta.env.DEV) {
+    const step = route.slice(2) as Step;
+    return <Flow step={STEPS.includes(step) ? step : "guests"} demo={data} go={goStep} />;
+  }
   if (route === "venue") {
     return <VenueEditor instance={data.instance} onHome={() => go("")} onSeating={() => go("plan")}
                         onSeated={(instance, events) => { setData({ instance, events }); go("plan"); }} />;

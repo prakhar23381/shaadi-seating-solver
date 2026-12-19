@@ -4,9 +4,16 @@ import { createRoot } from 'react-dom/client'
 import '@fontsource-variable/anek-devanagari/standard.css'
 import './index.css'
 import App from './App.tsx'
+import Crash from './components/Crash.tsx'
+import { applyTokens, labConfig } from './lib/lab'
+
+// in development the lab's token overrides apply everywhere, so a tuned palette can be tried on every screen
+if (import.meta.env.DEV) applyTokens(labConfig().tokens)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <Crash>
+      <App />
+    </Crash>
   </StrictMode>,
 )

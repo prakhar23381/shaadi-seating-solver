@@ -7,7 +7,9 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "lab:shots": "node scripts/lab-shots.mjs",
+    "lab:check": "tsc -b && oxlint && vite build && node scripts/lab-shots.mjs --check-bundle"
   },
   "dependencies": {
     "@fontsource-variable/anek-devanagari": "^5.3.1",
