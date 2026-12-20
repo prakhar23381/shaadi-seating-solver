@@ -21,6 +21,9 @@ The plan is solved on AWS and streams to your screen as it improves. Then:
 4. **Print the cards**: each guest gets a QR code that opens their own table and chair on their phone, and follows
    later re-seats.
 
+The **Activity log** at the bottom left of every planner page lists each request the page made, what was sent, what
+came back and how long it took; if something fails, it opens by itself and says what the error means.
+
 **The problem.** December pheras run past midnight in open mandaps, and elders sit for hours in the cold. A planner
 seating 400 guests has a few heaters, a Nani who is 84, a wheelchair user, two uncles who don't speak, and late RSVPs
 on the day. Spreadsheets and drag-and-drop tools leave the hard part to them: who gets the warm seats, and how to

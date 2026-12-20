@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react";
+import ActivityLog from "./components/ActivityLog";
 import Flow from "./components/Flow";
 import Landing from "./components/Landing";
 import Planner from "./components/Planner";
@@ -48,14 +49,14 @@ export default function App() {
   if (!data || !model) return <div className="loading" aria-busy="true" />;
   if (route.startsWith("w/")) {
     const step = route.slice(2) as Step;
-    return <Flow step={STEPS.includes(step) ? step : "guests"} demo={data} go={goStep} />;
+    return <><Flow step={STEPS.includes(step) ? step : "guests"} demo={data} go={goStep} /><ActivityLog /></>;
   }
   if (route === "venue") {
-    return <VenueEditor instance={data.instance} onHome={() => go("")} onSeating={() => go("plan")}
-                        onSeated={(instance, events) => { setData({ instance, events }); go("plan"); }} />;
+    return <><VenueEditor instance={data.instance} onHome={() => go("")} onSeating={() => go("plan")}
+                        onSeated={(instance, events) => { setData({ instance, events }); go("plan"); }} /><ActivityLog /></>;
   }
   return route === "plan"
-    ? <Planner model={model} events={data.events} frames={fr} onHome={() => go("")} onVenue={() => go("venue")} />
+    ? <><Planner model={model} events={data.events} frames={fr} onHome={() => go("")} onVenue={() => go("venue")} /><ActivityLog /></>
     : <Landing model={model} frames={fr} onOpen={() => go("plan")}
                onPlan={() => {
                  // carry on with a wedding in progress; otherwise start from an empty guest list

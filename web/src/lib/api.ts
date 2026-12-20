@@ -1,3 +1,4 @@
+import { logHttp } from "./activity";
 // The deployed API's plumbing: base URL, JSON requests and the sandbox session. lib/backend.ts builds on it.
 import type { SolverEvent, Venue } from "./types";
 
@@ -24,6 +25,7 @@ export const deployed = !!API;
 
 export async function request<T>(url: string, method: string, body?: unknown, token?: string): Promise<T> {
   let r: Response;
+  const t0 = performance.now();
   try {
     r = await fetch(url, {
       method,
@@ -31,8 +33,10 @@ export async function request<T>(url: string, method: string, body?: unknown, to
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
+    logHttp(method, url, "offline", Math.round(performance.now() - t0));
     throw new SolverUnavailable("offline");
   }
+  logHttp(method, url, r.status, Math.round(performance.now() - t0));
   if (!API && (r.status === 502 || r.status === 504 || r.status === 404)) throw new SolverUnavailable(String(r.status));
   const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
   if (!r.ok) throw new ApiError(data.error ?? `HTTP ${r.status}`, r.status);

@@ -109,7 +109,15 @@ export default function NotesStep({ instance, explain, onApplied, onSkip }: Prop
       const actions: Action[] = [];
       for (const [i, r] of read.results.entries()) {
         const ids = r.proposals.filter((p) => choice[key(i, p)]).map((p) => p.id);
-        if (ids.length) actions.push(...(await backend().confirmNote(instance, r.guest, r.note, ids)).actions);
+        if (!ids.length) continue;
+        try {
+          actions.push(...(await backend().confirmNote(instance, r.guest, r.note, ids)).actions);
+        } catch (e) {
+          // say whose note and which rules, not just an id: the activity log has the full detail
+          const who = instance.guests.find((g) => g.id === r.guest)?.name ?? r.guest;
+          const rules = r.proposals.filter((p) => ids.includes(p.id)).map((p) => `"${p.text || p.kind}"`).join(", ");
+          throw new Error(`Couldn't accept ${rules} from ${who}'s note "${r.note.length > 80 ? `${r.note.slice(0, 80)}…` : r.note}": ${explain(e)} Read the notes again and accept the rules again. The activity log at the bottom left has the details.`);
+        }
       }
       const res = actions.length ? await backend().apply(instance, actions) : { instance, issues: [] };
       const errors = res.issues.filter((x) => x.severity === "error");

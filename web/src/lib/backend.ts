@@ -4,6 +4,7 @@
 // - aws:   the deployed API: the wedding synced to a sandbox event, solves streamed over the WebSocket, polling as fallback.
 // The lab picks one and can inject faults into any of them (withFaults).
 import { API, ApiError, deployed, request, sandbox, SolverUnavailable, type LayoutResponse, type Sandbox } from "./api";
+import { logHttp, withActivity } from "./activity";
 import { labConfig, type Faults } from "./lab";
 import { parseJsonl } from "./replay";
 import { packedLink, seatCard, type SeatPlan } from "./seat";
@@ -122,15 +123,18 @@ async function fileB64(f: File): Promise<string> {
 // --- local (dev_api) -----------------------------------------------------------------------------------------------
 async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promise<T> {
   let r: Response;
+  const t0 = performance.now();
   try {
     r = await fetch(`/api${path}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal });
   } catch (e) {
     if ((e as Error).name === "AbortError") throw e;
+    logHttp("POST", `/api${path}`, "offline", Math.round(performance.now() - t0));
     throw new SolverUnavailable("offline");
   }
+  logHttp("POST", `/api${path}`, r.status, Math.round(performance.now() - t0));
   if (r.status === 502 || r.status === 504) throw new SolverUnavailable(String(r.status));
   const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-  if (!r.ok) throw new Error(data.error ?? `HTTP ${r.status}`);
+  if (!r.ok) throw new ApiError(data.error ?? `HTTP ${r.status}`, r.status);
   return data as T;
 }
 
@@ -139,6 +143,7 @@ type Done = { status?: string; error?: string; instance?: Instance; diff?: { sum
 /** POST to a dev_api stream: solver events as they happen, then one `done` block. */
 async function stream(path: string, body: unknown, onEvents: OnEvents, signal?: AbortSignal): Promise<{ done: Done; events: SolverEvent[] }> {
     let r: Response;
+    const t0 = performance.now();
     try {
       r = await fetch(`/api${path}`, { method: "POST", headers: { "Content-Type": "application/json" },
                                        body: JSON.stringify(body), signal });
@@ -146,10 +151,11 @@ async function stream(path: string, body: unknown, onEvents: OnEvents, signal?: 
       if ((e as Error).name === "AbortError") throw e;
       throw new SolverUnavailable("offline");
     }
+    logHttp("POST", `/api${path}`, r.status, Math.round(performance.now() - t0));
     if (r.status === 502 || r.status === 504 || !r.body) throw new SolverUnavailable(String(r.status));
     if (!r.ok) {
       const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
-      throw new Error(data.error ?? `HTTP ${r.status}`);
+      throw new ApiError(data.error ?? `HTTP ${r.status}`, r.status);
     }
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
     const events: SolverEvent[] = [];
@@ -550,8 +556,11 @@ export function withFaults(b: Backend, f: Faults): Backend {
 const BACKENDS: Record<BackendId, Backend> = { mock, local, aws };
 
 /** The backend in use: the lab's choice in development, AWS on the deployed site. */
+const logged = new Map<Backend, Backend>();
+const track = (b: Backend) => { if (!logged.has(b)) logged.set(b, withActivity(b)); return logged.get(b)!; };
+
 export function backend(): Backend {
-  if (!import.meta.env.DEV) return aws;
+  if (!import.meta.env.DEV) return track(aws);
   const c = labConfig();
-  return withFaults(BACKENDS[c.backend], c.faults);
+  return withActivity(withFaults(BACKENDS[c.backend], c.faults));
 }

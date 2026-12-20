@@ -12,13 +12,14 @@ import VenueEditor from "./VenueEditor";
 import { Badge, Badges, Card, Stat } from "./ui";
 import { backend, type ImportResult, NotAvailable } from "../lib/backend";
 import { SolverUnavailable } from "../lib/api";
+import { logActivity } from "../lib/activity";
 import { buildModel } from "../lib/plan";
 import { frames as toFrames } from "../lib/replay";
 import { storyLines } from "../lib/story";
 import type { Instance, SolverEvent } from "../lib/types";
 import {
   demoWedding, joinRuns, loadWedding, nextStep, reachable, reduce, saveWedding, STEP_LABEL, STEPS,
-  type Step, type Wedding,
+  type Change, type Step, type Wedding,
 } from "../lib/wedding";
 
 interface Props {
@@ -33,10 +34,26 @@ const UNAVAILABLE = import.meta.env.DEV
 const explain = (e: unknown) =>
   e instanceof SolverUnavailable ? UNAVAILABLE : e instanceof NotAvailable ? e.message : (e as Error).message;
 
+/** One wedding change in words, for the activity log: a title and its details. */
+function describeChange(c: Change): [string, string[]] {
+  switch (c.type) {
+    case "guests": return [`Guest list set: ${c.guests.length} guests (${c.source})`, [`${c.relations.length} relations between them`]];
+    case "notes": return ["Rules from notes added to the wedding", [`${c.instance.relations.length} relations in the wedding now`]];
+    case "notes-skipped": return ["Skipped the notes step", []];
+    case "venue": return ["Room and tables set", [`${c.instance.venue.zones.length} tables, ${c.instance.venue.heaters.length} heaters`]];
+    case "solved": return ["Seating plan made", [`${c.events.length} solver events kept for the replay`]];
+    case "changed": return ["Wedding-day change kept: the new plan replaces the old one", []];
+    case "reset": return ["Started over", [`Source: ${c.wedding.source}`]];
+  }
+}
+
 /** The planner's path through a wedding: one step at a time, each building on the last. */
 export default function Flow({ step, demo, go }: Props) {
-  const [w, change] = useReducer(reduce, null, () => loadWedding() ?? demoWedding(demo.instance, demo.events));
+  const [w, dispatch] = useReducer(reduce, null, () => loadWedding() ?? demoWedding(demo.instance, demo.events));
+  // every change to the wedding goes through here, so each one is in the activity log
+  const change = useCallback((c: Change) => { logActivity(...describeChange(c), "ok"); dispatch(c); }, []);
   useEffect(() => saveWedding(w), [w]);
+  useEffect(() => logActivity(`Opened the step: ${STEP_LABEL[step]}`), [step]);
   const [auto, setAuto] = useState(false);   // Re-solve from the plan starts the solve without a second click
 
   // a step that can't be opened yet sends the planner to the first one still to do
