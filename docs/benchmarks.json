@@ -12,39 +12,39 @@
   ],
   "social": 110,
   "lonely": 33,
-  "comfort_penalty": 7,
+  "comfort_penalty": 49,
   "underfilled": 1
  },
  {
   "instance": "100-tight-scarce",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 26.9,
+  "seconds": 44.2,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
    2,
    28
   ],
-  "social": 498,
+  "social": 504,
   "lonely": 2,
-  "comfort_penalty": 10,
+  "comfort_penalty": 57,
   "underfilled": 0
  },
  {
   "instance": "100-tight-scarce",
-  "solver": "portfolio 1,2,3 (seed 3)",
+  "solver": "portfolio 1,2,3 (seed 1)",
   "status": "feasible",
-  "seconds": 63.2,
+  "seconds": 79.3,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
    2,
    28
   ],
-  "social": 501,
+  "social": 504,
   "lonely": 2,
-  "comfort_penalty": 10,
+  "comfort_penalty": 57,
   "underfilled": 0
  },
  {
@@ -60,14 +60,14 @@
   ],
   "social": 114,
   "lonely": 31,
-  "comfort_penalty": 7,
+  "comfort_penalty": 54,
   "underfilled": 1
  },
  {
   "instance": "100-tight-plentiful",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 27.8,
+  "seconds": 52.6,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
@@ -76,14 +76,14 @@
   ],
   "social": 505,
   "lonely": 3,
-  "comfort_penalty": 10,
+  "comfort_penalty": 55,
   "underfilled": 0
  },
  {
   "instance": "100-tight-plentiful",
   "solver": "portfolio 1,2,3 (seed 3)",
   "status": "feasible",
-  "seconds": 51.8,
+  "seconds": 80.0,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
@@ -92,7 +92,7 @@
   ],
   "social": 506,
   "lonely": 2,
-  "comfort_penalty": 10,
+  "comfort_penalty": 58,
   "underfilled": 0
  },
  {
@@ -108,14 +108,14 @@
   ],
   "social": 110,
   "lonely": 32,
-  "comfort_penalty": 7,
+  "comfort_penalty": 61,
   "underfilled": 2
  },
  {
   "instance": "100-loose-scarce",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 20.9,
+  "seconds": 51.0,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
@@ -124,14 +124,14 @@
   ],
   "social": 509,
   "lonely": 5,
-  "comfort_penalty": 12,
+  "comfort_penalty": 34,
   "underfilled": 0
  },
  {
   "instance": "100-loose-scarce",
   "solver": "portfolio 1,2,3 (seed 1)",
   "status": "feasible",
-  "seconds": 39.7,
+  "seconds": 65.9,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
@@ -140,7 +140,7 @@
   ],
   "social": 509,
   "lonely": 5,
-  "comfort_penalty": 12,
+  "comfort_penalty": 34,
   "underfilled": 0
  },
  {
@@ -156,30 +156,14 @@
   ],
   "social": 114,
   "lonely": 30,
-  "comfort_penalty": 7,
+  "comfort_penalty": 62,
   "underfilled": 1
  },
  {
   "instance": "100-loose-plentiful",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 20.8,
-  "tier1_warm_pct": 100.0,
-  "warm": [
-   5,
-   2,
-   56
-  ],
-  "social": 514,
-  "lonely": 3,
-  "comfort_penalty": 10,
-  "underfilled": 0
- },
- {
-  "instance": "100-loose-plentiful",
-  "solver": "portfolio 1,2,3 (seed 3)",
-  "status": "feasible",
-  "seconds": 53.6,
+  "seconds": 30.9,
   "tier1_warm_pct": 100.0,
   "warm": [
    5,
@@ -188,8 +172,24 @@
   ],
   "social": 515,
   "lonely": 3,
-  "comfort_penalty": 12,
-  "underfilled": 0
+  "comfort_penalty": 38,
+  "underfilled": 1
+ },
+ {
+  "instance": "100-loose-plentiful",
+  "solver": "portfolio 1,2,3 (seed 1)",
+  "status": "feasible",
+  "seconds": 37.6,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   5,
+   2,
+   56
+  ],
+  "social": 515,
+  "lonely": 3,
+  "comfort_penalty": 38,
+  "underfilled": 1
  },
  {
   "instance": "400-tight-scarce",
@@ -204,40 +204,40 @@
   ],
   "social": 421,
   "lonely": 134,
-  "comfort_penalty": 30,
+  "comfort_penalty": 449,
   "underfilled": 1
  },
  {
   "instance": "400-tight-scarce",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 20.6,
+  "seconds": 22.6,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    14,
    13
   ],
-  "social": 1424,
-  "lonely": 24,
-  "comfort_penalty": 13,
+  "social": 1423,
+  "lonely": 25,
+  "comfort_penalty": 346,
   "underfilled": 0
  },
  {
   "instance": "400-tight-scarce",
   "solver": "portfolio 1,2,3 (seed 2)",
   "status": "feasible",
-  "seconds": 40.0,
+  "seconds": 29.9,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    14,
    13
   ],
-  "social": 1427,
-  "lonely": 24,
-  "comfort_penalty": 13,
-  "underfilled": 0
+  "social": 1425,
+  "lonely": 21,
+  "comfort_penalty": 346,
+  "underfilled": 1
  },
  {
   "instance": "400-tight-plentiful",
@@ -252,40 +252,40 @@
   ],
   "social": 430,
   "lonely": 134,
-  "comfort_penalty": 54,
+  "comfort_penalty": 451,
   "underfilled": 1
  },
  {
   "instance": "400-tight-plentiful",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 24.4,
+  "seconds": 23.1,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    19,
-   132
+   131
   ],
-  "social": 1644,
-  "lonely": 15,
-  "comfort_penalty": 22,
+  "social": 1629,
+  "lonely": 18,
+  "comfort_penalty": 390,
   "underfilled": 0
  },
  {
   "instance": "400-tight-plentiful",
-  "solver": "portfolio 1,2,3 (seed 1)",
+  "solver": "portfolio 1,2,3 (seed 2)",
   "status": "feasible",
-  "seconds": 43.9,
+  "seconds": 36.2,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    19,
-   132
+   130
   ],
-  "social": 1644,
-  "lonely": 15,
-  "comfort_penalty": 22,
-  "underfilled": 0
+  "social": 1634,
+  "lonely": 17,
+  "comfort_penalty": 373,
+  "underfilled": 1
  },
  {
   "instance": "400-loose-scarce",
@@ -300,39 +300,39 @@
   ],
   "social": 429,
   "lonely": 132,
-  "comfort_penalty": 87,
+  "comfort_penalty": 649,
   "underfilled": 1
  },
  {
   "instance": "400-loose-scarce",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 18.4,
+  "seconds": 19.7,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    18,
    17
   ],
-  "social": 1383,
-  "lonely": 24,
-  "comfort_penalty": 22,
-  "underfilled": 1
+  "social": 1393,
+  "lonely": 25,
+  "comfort_penalty": 519,
+  "underfilled": 0
  },
  {
   "instance": "400-loose-scarce",
-  "solver": "portfolio 1,2,3 (seed 2)",
+  "solver": "portfolio 1,2,3 (seed 3)",
   "status": "feasible",
-  "seconds": 36.7,
+  "seconds": 26.1,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    18,
    17
   ],
-  "social": 1390,
-  "lonely": 26,
-  "comfort_penalty": 25,
+  "social": 1397,
+  "lonely": 23,
+  "comfort_penalty": 516,
   "underfilled": 0
  },
  {
@@ -348,39 +348,39 @@
   ],
   "social": 420,
   "lonely": 135,
-  "comfort_penalty": 75,
+  "comfort_penalty": 659,
   "underfilled": 1
  },
  {
   "instance": "400-loose-plentiful",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 22.5,
+  "seconds": 17.7,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    19,
    120
   ],
-  "social": 1623,
-  "lonely": 18,
-  "comfort_penalty": 46,
+  "social": 1599,
+  "lonely": 20,
+  "comfort_penalty": 500,
   "underfilled": 0
  },
  {
   "instance": "400-loose-plentiful",
-  "solver": "portfolio 1,2,3 (seed 2)",
+  "solver": "portfolio 1,2,3 (seed 3)",
   "status": "feasible",
-  "seconds": 41.2,
+  "seconds": 31.9,
   "tier1_warm_pct": 100.0,
   "warm": [
    30,
    19,
-   120
+   119
   ],
-  "social": 1635,
-  "lonely": 17,
-  "comfort_penalty": 35,
+  "social": 1625,
+  "lonely": 12,
+  "comfort_penalty": 509,
   "underfilled": 1
  },
  {
@@ -396,40 +396,40 @@
   ],
   "social": 975,
   "lonely": 365,
-  "comfort_penalty": 426,
+  "comfort_penalty": 2669,
   "underfilled": 2
  },
  {
   "instance": "1000-tight-scarce",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 38.5,
+  "seconds": 22.7,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
    41
   ],
-  "social": 3456,
-  "lonely": 102,
-  "comfort_penalty": 290,
-  "underfilled": 0
+  "social": 3356,
+  "lonely": 95,
+  "comfort_penalty": 2134,
+  "underfilled": 1
  },
  {
   "instance": "1000-tight-scarce",
-  "solver": "portfolio 1,2,3 (seed 1)",
+  "solver": "portfolio 1,2,3 (seed 2)",
   "status": "feasible",
-  "seconds": 75.2,
+  "seconds": 34.8,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
    41
   ],
-  "social": 3456,
-  "lonely": 102,
-  "comfort_penalty": 290,
-  "underfilled": 0
+  "social": 3425,
+  "lonely": 105,
+  "comfort_penalty": 2110,
+  "underfilled": 1
  },
  {
   "instance": "1000-tight-plentiful",
@@ -444,40 +444,40 @@
   ],
   "social": 969,
   "lonely": 369,
-  "comfort_penalty": 417,
+  "comfort_penalty": 2582,
   "underfilled": 1
  },
  {
   "instance": "1000-tight-plentiful",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 41.1,
-  "tier1_warm_pct": 100.0,
-  "warm": [
-   59,
-   57,
-   326
-  ],
-  "social": 4046,
-  "lonely": 71,
-  "comfort_penalty": 300,
-  "underfilled": 1
- },
- {
-  "instance": "1000-tight-plentiful",
-  "solver": "portfolio 1,2,3 (seed 2)",
-  "status": "feasible",
-  "seconds": 75.1,
+  "seconds": 27.6,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
    327
   ],
-  "social": 4009,
-  "lonely": 68,
-  "comfort_penalty": 306,
+  "social": 3981,
+  "lonely": 69,
+  "comfort_penalty": 2090,
   "underfilled": 0
+ },
+ {
+  "instance": "1000-tight-plentiful",
+  "solver": "portfolio 1,2,3 (seed 2)",
+  "status": "feasible",
+  "seconds": 36.3,
+  "tier1_warm_pct": 100.0,
+  "warm": [
+   59,
+   57,
+   327
+  ],
+  "social": 4090,
+  "lonely": 65,
+  "comfort_penalty": 2143,
+  "underfilled": 1
  },
  {
   "instance": "1000-loose-scarce",
@@ -492,39 +492,39 @@
   ],
   "social": 964,
   "lonely": 371,
-  "comfort_penalty": 449,
+  "comfort_penalty": 2903,
   "underfilled": 0
  },
  {
   "instance": "1000-loose-scarce",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 37.7,
+  "seconds": 24.2,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
    35
   ],
-  "social": 3202,
-  "lonely": 106,
-  "comfort_penalty": 296,
-  "underfilled": 0
+  "social": 3279,
+  "lonely": 109,
+  "comfort_penalty": 2301,
+  "underfilled": 2
  },
  {
   "instance": "1000-loose-scarce",
-  "solver": "portfolio 1,2,3 (seed 2)",
+  "solver": "portfolio 1,2,3 (seed 1)",
   "status": "feasible",
-  "seconds": 72.9,
+  "seconds": 32.0,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
    35
   ],
-  "social": 3262,
-  "lonely": 116,
-  "comfort_penalty": 298,
+  "social": 3279,
+  "lonely": 109,
+  "comfort_penalty": 2301,
   "underfilled": 2
  },
  {
@@ -540,39 +540,39 @@
   ],
   "social": 968,
   "lonely": 371,
-  "comfort_penalty": 459,
+  "comfort_penalty": 2947,
   "underfilled": 1
  },
  {
   "instance": "1000-loose-plentiful",
   "solver": "cpsat seed 1",
   "status": "feasible",
-  "seconds": 39.4,
+  "seconds": 23.7,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
-   307
+   322
   ],
-  "social": 3906,
-  "lonely": 80,
-  "comfort_penalty": 322,
-  "underfilled": 1
+  "social": 3791,
+  "lonely": 74,
+  "comfort_penalty": 2253,
+  "underfilled": 3
  },
  {
   "instance": "1000-loose-plentiful",
-  "solver": "portfolio 1,2,3 (seed 3)",
+  "solver": "portfolio 1,2,3 (seed 2)",
   "status": "feasible",
-  "seconds": 76.7,
+  "seconds": 31.7,
   "tier1_warm_pct": 100.0,
   "warm": [
    59,
    57,
-   324
+   329
   ],
-  "social": 3808,
-  "lonely": 73,
-  "comfort_penalty": 311,
+  "social": 3833,
+  "lonely": 80,
+  "comfort_penalty": 2293,
   "underfilled": 2
  }
 ]

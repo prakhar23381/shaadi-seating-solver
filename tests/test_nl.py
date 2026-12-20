@@ -154,6 +154,19 @@ def test_pipeline_falls_back_to_rules_when_the_model_fails():
     assert "FALLBACK" in {r.code for r in res.proposals[0].reasons}
 
 
+def test_proposal_ids_do_not_depend_on_the_process_hash_seed():
+    """The id is how confirm finds a proposal again, possibly on another Lambda container: it must not follow
+    Python's per-process string hashing (a frozenset's order did, and confirm said "unknown proposal")."""
+    import subprocess
+    import sys
+    code = ("from shaadi.nl import RuleExtractor, parse_note; from shaadi.nl.evalset import ROSTER; "
+            "r = parse_note('Rohan Mehta ke saath mat bithana. Priya Nair ke saath bithao.', 'B01', ROSTER, "
+            "RuleExtractor()); print(sorted(p.id for p in r.proposals))")
+    ids = {subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True,
+                          env={**__import__("os").environ, "PYTHONHASHSEED": str(s)}).stdout for s in range(6)}
+    assert len(ids) == 1 and "[]" not in ids, ids
+
+
 def test_tags_still_parse_and_skip_the_model_when_nothing_else_is_left():
     m = Scripted("m1", [])
     res = parse_note('#wheelchair @apart:"Rohan Mehta"', "B01", ROSTER, m)

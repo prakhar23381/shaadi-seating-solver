@@ -74,7 +74,10 @@ class Checked:
 
     @property
     def id(self) -> str:
-        blob = repr((self.model, self.key(), self.raw.kind, self.raw.strength, self.span))
+        # Stable across processes: a frozenset's repr follows the per-process string hash seed, so a note read on one
+        # Lambda container and confirmed on another got a different id ("unknown proposal"). Sort the pair instead.
+        k = tuple(tuple(sorted(x, key=str)) if isinstance(x, frozenset) else x for x in self.key())
+        blob = repr((self.model, k, self.raw.kind, self.raw.strength, self.span))
         return hashlib.sha1(blob.encode()).hexdigest()[:10]
 
     def add(self, level: Level, code: str, text: str) -> None:

@@ -159,6 +159,17 @@ def main() -> int:
     w = api("GET", f"/events/{eid}/why/{g}")
     print(f"   {w['why_here']['summary']}")
 
+    step("Seats within each table, and a guest's find-my-seat link")
+    acc = api("GET", f"/events/{eid}")["event"]["accepted"]
+    assignment = api("GET", f"/events/{eid}/plans/{acc}")["doc"]["assignment"]
+    chairs = api("POST", f"/events/{eid}/seats", {"assignment": assignment})
+    placed = {g for t in chairs["tables"].values() for g in [*t["seat"], *t["lap"]]}
+    assert placed == set(assignment), "every seated guest gets a chair or a lap"
+    tok = api("POST", f"/events/{eid}/seat-links", {})["tokens"][g]
+    card = Api(base)("GET", f"/seat/{tok}")
+    print(f"   {len(chairs['tables'])} tables; {card['name']} -> table {card['table']}, seat {card['seat']}")
+    assert card["seat"] or card["lap"], card
+
     step(f"Reproduce v{v1}")
     s4 = asyncio.run(_reproduce(api, ws_url, eid, v1))
     assert s4["done"] and s4["done"]["status"] == "reproduced" and s4["done"]["match"] is True, s4["done"]
