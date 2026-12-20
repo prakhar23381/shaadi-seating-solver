@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from "react
 import Flow from "./components/Flow";
 import Landing from "./components/Landing";
 import Planner from "./components/Planner";
+import SeatPage from "./components/SeatPage";
 import VenueEditor from "./components/VenueEditor";
 import { buildModel, lastPass } from "./lib/plan";
 import { frames as toFrames, parseJsonl } from "./lib/replay";
@@ -42,6 +43,7 @@ export default function App() {
   const goStep = useCallback((s: Step | null) => go(s ? `w/${s}` : ""), [go]);
 
   if (Lab && route === "lab") return <Suspense fallback={null}><Lab /></Suspense>;
+  if (route.startsWith("seat/")) return <SeatPage token={route.slice(5)} />;
   if (error) return <p className="load-error">{error}</p>;
   if (!data || !model) return <div className="loading" aria-busy="true" />;
   if (route.startsWith("w/")) {

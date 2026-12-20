@@ -1,11 +1,14 @@
 """Independent checker: never trust the solver.
 
 Given an instance and a plan, it lists every hard-rule violation, recomputes the objective vector from scratch and
-reports single moves or swaps that would improve warmth fairness. It uses only the domain definitions in rules.py
-and warmth.py, never the solver's or preprocessing's code.
+reports single moves or swaps that would warm a guest who needs it (tiers 1 and 2) more. It uses only the domain
+definitions in rules.py and warmth.py, never the solver's or preprocessing's code.
 
 Objective vector (compared lexicographically, larger is better):
-  (warm_tier1, warm_tier2, warm_tier3, social, -lonely, -comfort, -tidiness)
+  (warm_tier1, warm_tier2, social, -lonely, warm_tier3, -comfort, -tidiness, -spare)
+Warmth for guests who need it comes first, then friends and family together, then warmth for everyone else: a warm
+seat for a guest who doesn't need one never splits up friends. -spare is the last tie-break: the tables left empty
+are the ones furthest from the stage.
 """
 from __future__ import annotations
 
@@ -16,10 +19,11 @@ from pydantic import BaseModel, Field
 
 from .model import Guest, Instance, Plan
 from .canonical import canonicalize
-from .rules import comfort_penalty, half_seats, is_critical, min_fill_half_seats, tier
+from .rules import comfort_penalty, half_seats, is_critical, min_fill_half_seats, spare_cost, tier
 from .warmth import zone_warmth
 
-OBJECTIVE_TERMS = ("warm_tier1", "warm_tier2", "warm_tier3", "social", "neg_lonely", "neg_comfort", "neg_tidiness")
+OBJECTIVE_TERMS = ("warm_tier1", "warm_tier2", "social", "neg_lonely", "warm_tier3", "neg_comfort", "neg_tidiness",
+                   "neg_spare")
 
 
 class Violation(BaseModel):
@@ -111,7 +115,11 @@ def objective(inst: Instance, plan: Plan) -> dict[str, int]:
         used[zid] += half_seats(guests[gid], s)
     tidy = sum(1 for zid in occupants if used[zid] < min_fill_half_seats(zones[zid], s))
 
-    return dict(zip(OBJECTIVE_TERMS, (warm[0], warm[1], warm[2], social, -lonely, -comfort, -tidy)))
+    # Spare: every table in use costs more the further it is from the stage.
+    spare = sum(spare_cost(zones[zid], lms, s) for zid in occupants)
+
+    return {"warm_tier1": warm[0], "warm_tier2": warm[1], "social": social, "neg_lonely": -lonely,
+            "warm_tier3": warm[2], "neg_comfort": -comfort, "neg_tidiness": -tidy, "neg_spare": -spare}
 
 
 def violations(inst: Instance, plan: Plan) -> list[Violation]:
@@ -251,7 +259,7 @@ def improvements(inst: Instance, plan: Plan, limit: int = 20) -> list[Improvemen
             if z == c["zone"] or warm[z] == warm[c["zone"]]:
                 continue
             g = gain(c, c["zone"], z)
-            if g > (0, 0, 0) and fits(c, z):
+            if g[:2] > (0, 0) and fits(c, z):
                 out.append(Improvement(kind="move", guests=c["mem"], from_zones=[c["zone"]], to_zones=[z], gain=g))
                 if len(out) >= limit:
                     return out
@@ -262,7 +270,7 @@ def improvements(inst: Instance, plan: Plan, limit: int = 20) -> list[Improvemen
             continue
         gc, gd = gain(c, zc, zd), gain(d, zd, zc)
         total = tuple(a + b for a, b in zip(gc, gd))
-        if total <= (0, 0, 0):
+        if total[:2] <= (0, 0):
             continue
         if fits(c, zd, frozenset(d["mem"]), d["half"]) and fits(d, zc, frozenset(c["mem"]), c["half"]):
             out.append(Improvement(kind="swap", guests=c["mem"] + d["mem"], from_zones=[zc, zd], to_zones=[zd, zc],

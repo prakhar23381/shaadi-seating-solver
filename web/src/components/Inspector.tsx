@@ -4,6 +4,7 @@ import {
 import type { SolverEvent } from "../lib/types";
 import type { Selection } from "./Planner";
 import { Badge, Badges, Card, Info, Stat, Tip, type Tone } from "./ui";
+import WhyNot from "./WhyNot";
 
 interface Props {
   model: Model;
@@ -78,6 +79,7 @@ export default function Inspector({ model, seats, selection, onSelect, events }:
             </div>
           </>
         )}
+        <WhyNot key={g.id} model={model} seats={seats} guest={g.id} />
       </section>
     );
   }

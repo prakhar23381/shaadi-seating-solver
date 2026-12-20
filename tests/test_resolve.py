@@ -28,7 +28,7 @@ def test_no_change_moves_nobody(small):
     assert moved(r.assignment, r2.assignment) == 0
     assert r2.manifest.plan_hash == r.manifest.plan_hash
     assert r2.manifest.anchor_hash == r.manifest.plan_hash
-    assert [s.name for s in r2.stages] == ["tier1", "moves", "warmth", "social", "rest"]
+    assert [s.name for s in r2.stages] == ["warmth", "moves", "social", "rest"]
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3])
@@ -77,7 +77,7 @@ def test_heater_failure_rewarms_every_tier1_guest_who_can_be_warm(seed):
 
 @settings(max_examples=150, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.filter_too_much])
 @given(tiny_instances(max_guests=5, max_zones=3), st.data())
-def test_resolve_matches_brute_force_on_tier1_then_moves(inst, data):
+def test_resolve_matches_brute_force_on_warmth_then_moves(inst, data):
     r = solve(inst, TINY)
     if r.status not in ("optimal", "feasible"):
         return
@@ -98,7 +98,7 @@ def test_resolve_matches_brute_force_on_tier1_then_moves(inst, data):
         return
     assert r2.status in ("optimal", "feasible")
     assert verify(new, r2.plan, check_local=False).ok
-    got = (r2.objective["warm_tier1"], -moved(r.assignment, r2.assignment))
+    got = (r2.objective["warm_tier1"], r2.objective["warm_tier2"], -moved(r.assignment, r2.assignment))
     assert got == best
 
 
@@ -120,7 +120,8 @@ def test_portfolio_resolve_prefers_fewer_moves_over_lower_priority_warmth():
     best = res.best
     best_moves = moved(r.assignment, best.assignment)
     for c in res.candidates:
-        if c.vector and not c.violations and c.vector[0] == best.objective["warm_tier1"]:
+        if (c.vector and not c.violations and c.vector[0] == best.objective["warm_tier1"]
+                and c.vector[1] == best.objective["warm_tier2"]):
             assert best_moves <= c.moves
 
 

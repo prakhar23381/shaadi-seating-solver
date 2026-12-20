@@ -8,6 +8,11 @@ Stateless: the browser owns the wedding and sends it with every call. All routes
   /api/solve         instance                               -> {status, plan, events}
   /api/solve/stream  instance                               -> text/event-stream: one `data:` line per solver event
                                                                as it happens, then `event: done` with {status, plan}
+  /api/change/stream {instance, assignment, actions, trigger?}
+                                                         -> the same stream for a wedding-day change: the actions
+                                                            applied, then a re-seat anchored on `assignment` (fewest
+                                                            moves); `done` adds {instance, diff}
+  /api/why           {instance, assignment, guest, not}     -> {why_not}  ("why isn't this guest at that table?")
   /api/import        {filename, data_b64}                   -> {guests, actions, issues, questions, unparsed_notes}
   /api/generate      {guests, seed}                         -> {guests, relations, settings}  (seeded, synthetic)
   /api/apply         {instance, actions}                    -> {instance, issues}
@@ -35,16 +40,18 @@ from pydantic import ValidationError
 from shaadi.actions import ActionList, apply_actions
 from shaadi.canonical import instance_hash
 from shaadi.events import EventLog
+from shaadi.explain import why_not
 from shaadi.generator import GenConfig, generate
 from shaadi.layout import layout_report
-from shaadi.model import Instance
+from shaadi.model import Instance, Plan
 from shaadi.nl import Cached, MemoryCache, RuleExtractor, parse_note
 from shaadi.nl import confirm as confirm_note
 from shaadi.portfolio import run_portfolio
 from shaadi.resolve import NameIndex
+from shaadi.plans import diff
 from shaadi.sheet import import_sheet
 
-PORT = 8797
+PORT = int(os.environ.get("SHAADI_DEV_API_PORT", "8797"))
 MAX_BODY = 8 * 1024 * 1024
 MAX_GUESTS, MAX_NOTES, MAX_NOTE_CHARS = 1500, 10, 2000
 
@@ -68,15 +75,49 @@ def layout(body: dict) -> dict:
     return layout_report(inst, run_id=f"layout-{instance_hash(inst)[:12]}")[1]
 
 
-def _solve(inst: Instance, sinks=()) -> dict:
+def _solve(inst: Instance, sinks=(), anchor: Plan | None = None) -> dict:
     log = EventLog(run_id=f"solve-{instance_hash(inst)[:12]}", sinks=sinks)
-    best = run_portfolio(inst, seeds=[1], log=log).best
+    best = run_portfolio(inst, seeds=[1], log=log, anchor=anchor).best
     return {"status": best.status, "plan": {"assignment": best.assignment, "objective": best.objective},
             "events": [e.model_dump() for e in log.events]}
 
 
+def _change(body: dict):
+    """A wedding-day change: apply the actions, then a re-seat anchored on the plan the planner has."""
+    old = _instance(body)
+    assignment = body.get("assignment")
+    if not isinstance(assignment, dict) or not assignment:
+        raise BadRequest(400, "send the current plan as assignment: {guest id: table id}")
+    try:
+        acts = ActionList.model_validate({"actions": body.get("actions") or []}).actions
+    except ValidationError as e:
+        raise BadRequest(400, f"invalid actions: {str(e)[:300]}") from e
+    new, issues = apply_actions(old, acts)
+    errors = [i for i in issues if i.severity == "error"]
+    if errors:
+        raise BadRequest(422, "; ".join(i.message for i in errors)[:300])
+    anchor = Plan(assignment=assignment)
+
+    def work(sinks) -> dict:
+        out = _solve(new, sinks, anchor=anchor)
+        d = diff(old, anchor, new, Plan(assignment=out["plan"]["assignment"]))
+        return {**out, "instance": new.model_dump(mode="json"), "diff": d.model_dump(mode="json")}
+    return work
+
+
 def solve(body: dict) -> dict:
     return _solve(_instance(body, None))
+
+
+def why(body: dict) -> dict:
+    inst = _instance(body)
+    assignment = body.get("assignment") or {}
+    guest, target = str(body.get("guest", "")), str(body.get("not", ""))
+    if guest not in assignment:
+        raise BadRequest(404, f"{guest} isn't seated in this plan")
+    if target not in {z.id for z in inst.venue.zones}:
+        raise BadRequest(404, f"no table {target}")
+    return {"why_not": why_not(inst, Plan(assignment=assignment), guest, target).model_dump(mode="json")}
 
 
 # --- guests ------------------------------------------------------------------------------------------------------------
@@ -169,7 +210,7 @@ def notes_confirm(body: dict) -> dict:
 
 
 ROUTES = {"/api/layout": layout, "/api/solve": solve, "/api/import": import_file, "/api/generate": gen,
-          "/api/apply": apply, "/api/notes/parse": notes_parse, "/api/notes/confirm": notes_confirm}
+          "/api/apply": apply, "/api/why": why, "/api/notes/parse": notes_parse, "/api/notes/confirm": notes_confirm}
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -197,7 +238,10 @@ class Handler(BaseHTTPRequestHandler):
         try:
             body = self._body()
             if self.path == "/api/solve/stream":
-                return self._stream(_instance(body, None))
+                inst = _instance(body, None)
+                return self._stream(lambda sinks: _solve(inst, sinks))
+            if self.path == "/api/change/stream":
+                return self._stream(_change(body))
             route = ROUTES.get(self.path)
             if route is None:
                 return self._send(404, {"error": "unknown route"})
@@ -208,14 +252,14 @@ class Handler(BaseHTTPRequestHandler):
             traceback.print_exc()
             return self._send(500, {"error": f"{type(e).__name__}: {e}"})
 
-    def _stream(self, inst: Instance) -> None:
+    def _stream(self, job) -> None:
         """Server-sent events while the solver runs: the browser sees each decision as it's made."""
         q: queue.Queue = queue.Queue()
         out: dict = {}
 
         def work():
             try:
-                out.update(_solve(inst, sinks=[lambda e: q.put(e.model_dump_json())]))
+                out.update(job([lambda e: q.put(e.model_dump_json())]))
             except Exception as e:  # noqa: BLE001
                 traceback.print_exc()
                 out["error"] = f"{type(e).__name__}: {e}"
@@ -230,7 +274,8 @@ class Handler(BaseHTTPRequestHandler):
             while (item := q.get()) is not None:
                 self.wfile.write(f"data: {item}\n\n".encode())
                 self.wfile.flush()
-            done = {"error": out["error"]} if "error" in out else {"status": out["status"], "plan": out["plan"]}
+            done = ({"error": out["error"]} if "error" in out else
+                    {k: out[k] for k in ("status", "plan", "instance", "diff") if k in out})
             self.wfile.write(f"event: done\ndata: {json.dumps(done)}\n\n".encode())
             self.wfile.flush()
         except (BrokenPipeError, ConnectionResetError):

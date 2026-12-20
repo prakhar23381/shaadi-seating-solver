@@ -6,6 +6,7 @@
 import { API, ApiError, deployed, request, sandbox, SolverUnavailable, type LayoutResponse, type Sandbox } from "./api";
 import { labConfig, type Faults } from "./lab";
 import { parseJsonl } from "./replay";
+import { packedLink, seatCard } from "./seat";
 import type { Guest, Instance, SolverEvent } from "./types";
 
 export type BackendId = "mock" | "local" | "aws";
@@ -59,6 +60,23 @@ export interface SolveResult {
 /** Called with each batch of solver events as they arrive. */
 export type OnEvents = (batch: SolverEvent[]) => void;
 
+/** A wedding-day change re-seated: the changed wedding, the new run, and who moved. */
+export interface ChangeResult extends SolveResult {
+  instance: Instance;
+  summary: string;               // the diff in one line: "7 guests moved; ..."
+  moved: { guest: string; name: string; from_zone: string; to_zone: string; reason: string }[];
+}
+
+/** "Why isn't this guest at that table?": the solver tries it and names the first thing that gets worse. */
+export interface WhyNot { possible: boolean; hard_reasons: string[]; worse_term: string | null; summary: string }
+
+export interface ChangeRequest {
+  instance: Instance;                      // the wedding before the change
+  assignment: Record<string, string>;      // the plan the planner has: the re-seat moves as few of them as it can
+  actions: Action[];
+  trigger: string;                         // the change in words, kept with the new plan
+}
+
 export interface Backend {
   id: BackendId;
   label: string;
@@ -69,7 +87,18 @@ export interface Backend {
   parseNotes(inst: Instance, items: { guest: string; note: string }[]): Promise<NotesParsed>;
   confirmNote(inst: Instance, guest: string, note: string, accept: string[]): Promise<{ actions: Action[] }>;
   apply(inst: Instance, actions: Action[]): Promise<{ instance: Instance; issues: Issue[] }>;
+  /** Apply a wedding-day change and re-seat with the fewest moves. onStatus says where it is (AWS: which service). */
+  change(req: ChangeRequest, onEvents: OnEvents, onStatus: (s: string) => void, signal?: AbortSignal): Promise<ChangeResult>;
+  whyNot(inst: Instance, assignment: Record<string, string>, guest: string, table: string): Promise<WhyNot>;
+  /** One "find my seat" link per seated guest, for QR codes. */
+  seatLinks(inst: Instance, assignment: Record<string, string>): Promise<Record<string, string>>;
+  /** Make this the plan the server serves (seat links, re-seats). Local and mock keep nothing, so it's a no-op there. */
+  adopt(inst: Instance, assignment: Record<string, string>): Promise<void>;
 }
+
+/** Without a server, each link carries its card. */
+const packedLinks = async (inst: Instance, assignment: Record<string, string>) =>
+  Object.fromEntries(Object.keys(assignment).map((g) => [g, packedLink(seatCard(inst, assignment, g))]));
 
 export class NotAvailable extends Error {}
 
@@ -103,24 +132,27 @@ async function post<T>(path: string, body: unknown, signal?: AbortSignal): Promi
   return data as T;
 }
 
-const local: Backend = {
-  id: "local",
-  label: "Local solver (dev_api)",
-  layout: (inst) => post("/layout", forSolver(inst)),
-  async solve(inst, onEvents, signal) {
+type Done = { status?: string; error?: string; instance?: Instance; diff?: { summary: string; moved: ChangeResult["moved"] } };
+
+/** POST to a dev_api stream: solver events as they happen, then one `done` block. */
+async function stream(path: string, body: unknown, onEvents: OnEvents, signal?: AbortSignal): Promise<{ done: Done; events: SolverEvent[] }> {
     let r: Response;
     try {
-      r = await fetch("/api/solve/stream", { method: "POST", headers: { "Content-Type": "application/json" },
-                                             body: JSON.stringify(forSolver(inst)), signal });
+      r = await fetch(`/api${path}`, { method: "POST", headers: { "Content-Type": "application/json" },
+                                       body: JSON.stringify(body), signal });
     } catch (e) {
       if ((e as Error).name === "AbortError") throw e;
       throw new SolverUnavailable("offline");
     }
-    if (!r.ok || !r.body) throw new SolverUnavailable(String(r.status));
+    if (r.status === 502 || r.status === 504 || !r.body) throw new SolverUnavailable(String(r.status));
+    if (!r.ok) {
+      const data = await r.json().catch(() => ({ error: `HTTP ${r.status}` }));
+      throw new Error(data.error ?? `HTTP ${r.status}`);
+    }
     const reader = r.body.pipeThrough(new TextDecoderStream()).getReader();
     const events: SolverEvent[] = [];
     let buf = "";
-    let done: { status?: string; error?: string } | null = null;
+    let done: Done | null = null;
     while (!done) {
       const { value, done: end } = await reader.read();
       if (end) break;
@@ -138,7 +170,28 @@ const local: Backend = {
     }
     if (!done) throw new Error("the solver stopped without finishing");
     if (done.error) throw new Error(done.error);
+    return { done, events };
+}
+
+const local: Backend = {
+  id: "local",
+  label: "Local solver (dev_api)",
+  layout: (inst) => post("/layout", forSolver(inst)),
+  async solve(inst, onEvents, signal) {
+    const { done, events } = await stream("/solve/stream", forSolver(inst), onEvents, signal);
     return { status: done.status ?? "unknown", events, live: true };
+  },
+  seatLinks: packedLinks,
+  async adopt() {},
+  async whyNot(inst, assignment, guest, table) {
+    return (await post<{ why_not: WhyNot }>("/why", { instance: forSolver(inst), assignment, guest, not: table })).why_not;
+  },
+  async change(req, onEvents, onStatus, signal) {
+    onStatus("Re-seating on this computer");
+    const { done, events } = await stream("/change/stream", { ...req, instance: forSolver(req.instance) }, onEvents, signal);
+    const instance = { ...done.instance!, venue: { ...done.instance!.venue, backdrop: req.instance.venue.backdrop } };
+    return { status: done.status ?? "unknown", events, live: true, instance,
+             summary: done.diff?.summary ?? "", moved: done.diff?.moved ?? [] };
   },
   async importSheet(file) {
     return post("/import", { filename: file.name, data_b64: await fileB64(file) });
@@ -226,6 +279,14 @@ const mock: Backend = {
     const { results: [r] } = await mock.parseNotes(inst, [{ guest, note }]);
     return { actions: r.proposals.filter((p) => accept.includes(p.id) && p.action).map((p) => p.action!) };
   },
+  async change() {
+    throw new NotAvailable("Changes on the day need the solver: run with the local solver or on AWS.");
+  },
+  async whyNot() {
+    throw new NotAvailable("Asking why needs the solver: run with the local solver or on AWS.");
+  },
+  seatLinks: packedLinks,
+  async adopt() {},
   async apply(inst, actions) {
     await sleep(200);
     const relations = [...inst.relations];
@@ -274,6 +335,53 @@ function openSocket(url: string, ms: number): Promise<WebSocket | null> {
 }
 
 type WsMsg = { type: string; run_id?: string; events?: SolverEvent[]; status?: string };
+type RunRecord = { status: string; message?: string; version?: number };
+
+/** A WebSocket subscription to one wedding, opened before a run starts; messages wait until their run is known. */
+async function listen(s: Sandbox) {
+  const ws = s.ws_url ? await openSocket(`${s.ws_url}?event=${encodeURIComponent(s.event_id)}&token=${encodeURIComponent(s.token)}`, 5000) : null;
+  const w = { ws, msgs: [] as WsMsg[], heard: Date.now(), onMsg: null as ((m: WsMsg) => void) | null, close: () => ws?.close() };
+  if (ws) ws.onmessage = (e) => {
+    w.heard = Date.now();
+    try {
+      const m = JSON.parse(e.data as string) as WsMsg;
+      if (w.onMsg) w.onMsg(m); else w.msgs.push(m);
+    } catch { /* not ours */ }
+  };
+  return w;
+}
+
+/** Follow one run live until it says it's done; if the socket closes or goes quiet for 10 s, poll its status too.
+ *  The saved log is the record: whatever the socket missed is shown at the end. */
+async function follow(s: Sandbox, w: Awaited<ReturnType<typeof listen>>, runId: string, onEvents: OnEvents, signal?: AbortSignal) {
+  const shown: SolverEvent[] = [];
+  let finished = false;
+  const handle = (m: WsMsg) => {
+    if (m.run_id !== runId) return;
+    if (m.type === "events" && m.events?.length) { shown.push(...m.events); onEvents(m.events); }
+    if (m.type === "run.done") finished = true;
+  };
+  w.msgs.splice(0).forEach(handle);
+  w.onMsg = handle;
+  const run = (path = "") => `${API}/events/${s.event_id}/runs/${runId}${path}`;
+  const end = Date.now() + 5 * 60_000;
+  for (let tick = 0; !finished; tick++) {
+    if (Date.now() > end) throw new Error("the solve took longer than five minutes");
+    await sleep(1000, signal);
+    const quiet = !w.ws || w.ws.readyState !== WebSocket.OPEN || Date.now() - w.heard > 10_000;
+    if (quiet && tick % 2 === 1) {
+      const { run: r } = await request<{ run: RunRecord }>(run(), "GET", undefined, s.token);
+      if (DONE.includes(r.status)) finished = true;
+    }
+  }
+  const [{ run: r }, { events }] = await Promise.all([
+    request<{ run: RunRecord }>(run(), "GET", undefined, s.token),
+    request<{ events: SolverEvent[] }>(run("/events"), "GET", undefined, s.token),
+  ]);
+  if (events.length > shown.length) onEvents(events.slice(shown.length));
+  if (r.status === "failed") throw new Error(r.message || "the solve failed on the server");
+  return { run: r, events, live: shown.length >= events.length };
+}
 
 const aws: Backend = {
   id: "aws",
@@ -286,50 +394,76 @@ const aws: Backend = {
   async solve(inst, onEvents, signal) {
     if (!deployed) return notYet();
     const { s } = await sync(inst);
-    // connect before starting the run, so no event is missed; anything that arrives before we know the run id waits
-    const ws = s.ws_url ? await openSocket(`${s.ws_url}?event=${encodeURIComponent(s.event_id)}&token=${encodeURIComponent(s.token)}`, 5000) : null;
-    let runId: string | null = null;
-    const early: WsMsg[] = [];
-    const shown: SolverEvent[] = [];
-    let finished = false;
-    let heard = Date.now();
-    const handle = (m: WsMsg) => {
-      if (m.run_id !== runId) return;
-      if (m.type === "events" && m.events?.length) { shown.push(...m.events); onEvents(m.events); }
-      if (m.type === "run.done") finished = true;
-    };
-    if (ws) ws.onmessage = (e) => {
-      heard = Date.now();
-      try { const m = JSON.parse(e.data as string) as WsMsg; if (runId) handle(m); else early.push(m); } catch { /* not ours */ }
-    };
-    const run = (path = "") => `${API}/events/${s.event_id}/runs/${runId}${path}`;
+    // connect before starting the run, so no event is missed
+    const w = await listen(s);
     try {
-      ({ run_id: runId } = await request<{ run_id: string }>(`${API}/events/${s.event_id}/solve`, "POST",
-                                                             { seeds: [1], fresh: true, trigger: "step-by-step flow" }, s.token));
-      early.forEach(handle);
-      // live until the run says it's done; if the socket closes or goes quiet for 10 s, also poll the run's status
-      const end = Date.now() + 5 * 60_000;
-      for (let tick = 0; !finished; tick++) {
-        if (Date.now() > end) throw new Error("the solve took longer than five minutes");
-        await sleep(1000, signal);
-        const quiet = !ws || ws.readyState !== WebSocket.OPEN || Date.now() - heard > 10_000;
-        if (quiet && tick % 2 === 1) {
-          const { run: r } = await request<{ run: { status: string } }>(run(), "GET", undefined, s.token);
-          if (DONE.includes(r.status)) finished = true;
-        }
-      }
+      const { run_id } = await request<{ run_id: string }>(`${API}/events/${s.event_id}/solve`, "POST",
+                                                          { seeds: [1], fresh: true, trigger: "step-by-step flow" }, s.token);
+      const { run, events, live } = await follow(s, w, run_id, onEvents, signal);
+      const status = run.status === "proposed" || run.status === "reproduced" ? "feasible" : run.status;
+      return { status, events, live };
     } finally {
-      ws?.close();
+      w.close();
     }
-    const [{ run: r }, { events }] = await Promise.all([
-      request<{ run: { status: string; message?: string } }>(run(), "GET", undefined, s.token),
-      request<{ events: SolverEvent[] }>(run("/events"), "GET", undefined, s.token),
-    ]);
-    // the saved log is the record; whatever the socket missed is shown now
-    if (events.length > shown.length) onEvents(events.slice(shown.length));
-    if (r.status === "failed") throw new Error(r.message || "the solve failed on the server");
-    const status = r.status === "proposed" || r.status === "reproduced" ? "feasible" : r.status;
-    return { status, events, live: shown.length >= events.length };
+  },
+  async seatLinks(inst, assignment) {
+    if (!deployed) return notYet();
+    const { s } = await sync(inst);
+    await request(`${API}/events/${s.event_id}/plans`, "POST", { assignment }, s.token);
+    const { tokens } = await request<{ tokens: Record<string, string> }>(`${API}/events/${s.event_id}/seat-links`, "POST", {}, s.token);
+    const base = `${location.origin}${location.pathname}#/seat/`;
+    return Object.fromEntries(Object.entries(tokens).map(([g, t]) => [g, base + t]));
+  },
+  async adopt(inst, assignment) {
+    if (!deployed) return;
+    const { s } = await sync(inst);
+    await request(`${API}/events/${s.event_id}/plans`, "POST", { assignment }, s.token);
+  },
+  async whyNot(inst, assignment, guest, table) {
+    if (!deployed) return notYet();
+    const { s } = await sync(inst);
+    // the question is about the plan on screen: the server checks it and makes it the plan it explains
+    await request(`${API}/events/${s.event_id}/plans`, "POST", { assignment }, s.token);
+    const r = await request<{ why_not: WhyNot }>(
+      `${API}/events/${s.event_id}/why/${encodeURIComponent(guest)}?not=${encodeURIComponent(table)}`, "GET", undefined, s.token);
+    return r.why_not;
+  },
+  async change(req, onEvents, onStatus, signal) {
+    if (!deployed) return notYet();
+    const { s, version } = await sync(req.instance);
+    // the browser's plan becomes the server's accepted plan, so the re-seat is anchored on what the planner sees
+    onStatus("Saving the current plan");
+    await request(`${API}/events/${s.event_id}/plans`, "POST", { assignment: req.assignment }, s.token);
+    const w = await listen(s);
+    try {
+      onStatus("Writing the change to DynamoDB");
+      const r = await request<{ instance_version: number; change: number }>(`${API}/events/${s.event_id}/actions`, "POST",
+        { actions: req.actions, expected_version: version, resolve: true, trigger: req.trigger }, s.token);
+      const ev = await request<{ instance: Instance }>(`${API}/events/${s.event_id}`, "GET", undefined, s.token);
+      const instance: Instance = { ...ev.instance, venue: { ...ev.instance.venue, backdrop: req.instance.venue.backdrop } };
+      synced = { event: s.event_id, json: JSON.stringify(forSolver(instance)), version: r.instance_version };
+      // the stream -> EventBridge Pipe -> bus -> SQS -> Lambda path starts the run; the change record names it
+      onStatus("EventBridge Pipe → event bus → SQS → Lambda");
+      let runId = "";
+      for (const end = Date.now() + 90_000; !runId;) {
+        if (Date.now() > end) throw new Error("the change wasn't picked up within 90 seconds; try again");
+        await sleep(1000, signal);
+        const { change } = await request<{ change: { status: string; run_id?: string; reason?: string } }>(
+          `${API}/events/${s.event_id}/changes/${r.change}`, "GET", undefined, s.token);
+        if (change.status === "skipped") throw new Error(`the change was skipped: ${change.reason ?? "a newer one replaced it"}`);
+        runId = change.run_id ?? "";
+      }
+      onStatus("Step Functions: re-seating with the fewest moves");
+      const { run, events, live } = await follow(s, w, runId, onEvents, signal);
+      if (run.status !== "proposed") {
+        return { status: run.status, events, live, instance, summary: run.message ?? "", moved: [] };
+      }
+      const { doc } = await request<{ doc: { diff?: { summary: string; moved: ChangeResult["moved"] } } }>(
+        `${API}/events/${s.event_id}/plans/${run.version}`, "GET", undefined, s.token);
+      return { status: "feasible", events, live, instance, summary: doc.diff?.summary ?? "", moved: doc.diff?.moved ?? [] };
+    } finally {
+      w.close();
+    }
   },
   async importSheet(file) {
     if (!deployed) return notYet();

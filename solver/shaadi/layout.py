@@ -17,8 +17,10 @@ can rent. The layout is chosen in two exact steps, both CP-SAT with a fixed seed
    The best family wins (ties: the earlier family in a fixed order).
 2. Heaters (if the planner gives a number to place). Candidate spots on a 50 cm grid between the tables; each heater
    warms tables by the same rule the seating solver uses (warmth.py). Hard: enough warm seats for the most vulnerable
-   guests and their must-sit-together blocks, with spare. Then: warm seats for everyone over 65 or with a walking aid;
-   heaters in mirrored pairs; fewest heaters.
+   guests and their must-sit-together blocks, with spare. Then, in order: warm seats for everyone over 65 or with a
+   walking aid; as many warm seats as possible for everyone else, with the heaters allowed; the fewest heaters that
+   do that; heaters in mirrored pairs; the most warmth landing on seats (so a heater stands among tables rather than
+   heating the floor in front of the stage).
 
 All lengths are decimetres; geometry is exact (geometry.py).
 """
@@ -37,7 +39,7 @@ from .geometry import (Circle, Frame, Rect, Shape, apart, block_radius, blocks_v
 from .model import Heater, Instance, LayoutSpec, TableType, Venue, Zone
 from .preprocess import prepare
 from .rules import isqrt_dist
-from .warmth import heater_heat, wind_exposure
+from .warmth import MAX_WARMTH, heater_heat, wind_exposure
 
 PATTERNS = ("staggered", "grid")
 EXTRA_SPACING = (0, 4, 8, 14)          # decimetres added to the tightest pitch
@@ -277,11 +279,15 @@ def isqrt_dist_uv(u: int, v: int) -> int:
     return math.isqrt(u * u + v * v)
 
 
-def _solver() -> cp_model.CpSolver:
+def _solver(lp: int = 2) -> cp_model.CpSolver:
+    """One worker, fixed seed, CP-SAT's full LP relaxation (linearization level 2). Without the LP, most stages ran
+    out of their deterministic budget unproven: 300 guests took 56 s to lay out (more than the API's 29 s) and got a
+    worse layout; with it they take about 5 s and most stages are proven optimal. As in the seating solver, the LP's
+    floating point makes the linux/arm64 container the reference platform for exact results."""
     sv = cp_model.CpSolver()
     sv.parameters.num_workers = 1
     sv.parameters.random_seed = 1
-    sv.parameters.linearization_level = 0
+    sv.parameters.linearization_level = lp
     sv.parameters.max_deterministic_time = STAGE_BUDGET
     sv.parameters.max_time_in_seconds = 30.0
     return sv
@@ -465,6 +471,7 @@ def _place_heaters(site: Site, zones: list[Zone], needs: Needs, inst: Instance,
                 if j is not None and j > i and dx * dx + dy * dy < HEATER_SPACING ** 2:
                     m.AddBoolOr([y[i].Not(), y[j].Not()])
     warm: list[cp_model.IntVar | int] = []
+    useful = []                      # warmth reaching each table's seats, capped at the scale's top
     for z in zones:
         if z.indoor:
             warm.append(1)
@@ -475,6 +482,10 @@ def _place_heaters(site: Site, zones: list[Zone], needs: Needs, inst: Instance,
         w = m.NewBoolVar(f"warm_{z.id}")
         m.Add(heat >= (s.warm_threshold + exposure[z.id]) * w)
         warm.append(w)
+        if coef:
+            hv = m.NewIntVar(0, MAX_WARMTH, f"useful_{z.id}")
+            m.Add(hv <= heat - exposure[z.id])
+            useful.append(z.capacity * hv)
     warm_seats = sum(2 * z.capacity * w for z, w in zip(zones, warm))
     if needs.crit_half:
         m.Add(warm_seats >= needs.crit_half)
@@ -493,7 +504,9 @@ def _place_heaters(site: Site, zones: list[Zone], needs: Needs, inst: Instance,
         asym.append(a)
     sv = _solver()
     values = []
-    for obj in (-covered, sum(asym), sum(y)):
+    def lin(e):
+        return cp_model.LinearExpr.Sum([]) + e if isinstance(e, int) else e
+    for obj in map(lin, (-covered, -warm_seats, sum(y), sum(asym), -sum(useful))):
         m.Minimize(obj)
         st = sv.Solve(m)
         if st not in (cp_model.OPTIMAL, cp_model.FEASIBLE):

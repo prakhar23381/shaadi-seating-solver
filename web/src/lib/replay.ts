@@ -14,13 +14,15 @@ export interface Frame {
 }
 
 export const TERM_LABEL: Record<string, string> = {
+  // In priority order, as the solver and the checker rank plans.
   warm_tier1: "Most vulnerable warm",
   warm_tier2: "Elders warm",
-  warm_tier3: "Everyone else warm",
   social: "Together with their people",
   neg_lonely: "Without a familiar face",
+  warm_tier3: "Everyone else warm",
   neg_comfort: "Comfort penalty",
   neg_tidiness: "Under-filled tables",
+  neg_spare: "Tables used, far from the stage",
 };
 
 /** Which process's moves to follow. In a parallel AWS run each seed sends its own moves; the floor plan follows

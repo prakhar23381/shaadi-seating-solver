@@ -2,13 +2,16 @@
 
 Variables: x[c, z] = 1 if must-together block c sits in zone z (only zones the block may legally use).
 Stages, each locked before the next (same order as the verifier's objective vector):
-  1. warmth   maximise (warm tier-1, warm tier-2, warm tier-3) people, as one exactly-weighted objective
+  1. warmth   maximise (warm tier-1, warm tier-2) people: everyone who needs warmth, as one exactly-weighted objective
   2. social   maximise preferences + household pairs seated together
-  3. rest     minimise (lonely guests, comfort penalties, under-filled zones), exactly weighted
+  3. rest     in order: fewest lonely guests, most other guests warm (tier 3), fewest comfort points, fewest
+              under-filled zones, then tables in use nearest the stage (so the spare tables are at the back);
+              one exactly-weighted objective
+A warm seat for a guest who doesn't need one never outranks keeping friends and family together.
 
 Re-solve (an anchor plan is given: late RSVPs, cancellations, heater failure):
-  tier1 -> moves (fewest anchored guests moved) -> warmth -> social -> rest
-so a change re-warms the most vulnerable first, then disturbs as few seated guests as possible.
+  warmth (tier 1, then tier 2) -> moves (fewest anchored guests moved) -> social -> rest
+so a change re-warms everyone who needs warmth first, then disturbs as few seated guests as possible.
 
 Determinism: one search worker, a fixed seed, and deterministic-time budgets (never wall-clock budgets) for every
 decision. Same pinned build + same input => same plan hash. The reference build is the linux/arm64 container image the
@@ -33,11 +36,11 @@ from .events import EventLog
 from .greedy import greedy
 from .model import Instance, Plan
 from .preprocess import Issue, Prepared, prepare
-from .rules import comfort_penalty, min_fill_half_seats
+from .rules import comfort_penalty, min_fill_half_seats, spare_cost
 from .verify import verify
 
 STAGES = ("warmth", "social", "rest")
-RESOLVE_STAGES = ("tier1", "moves", "warmth", "social", "rest")
+RESOLVE_STAGES = ("warmth", "moves", "social", "rest")
 
 Status = Literal["optimal", "feasible", "infeasible", "unknown", "invalid_input"]
 _STATUS = {cp_model.OPTIMAL: "optimal", cp_model.FEASIBLE: "feasible", cp_model.INFEASIBLE: "infeasible",
@@ -259,31 +262,45 @@ class SeatingModel:
         self.max_comfort = sum(max((self.cost[ci, z] for z in self.dom[ci]), default=0)
                                for ci in range(len(self.cores)))
 
-        # --- tidiness -------------------------------------------------------------------------------------------
+        # --- tidiness and spare tables ---------------------------------------------------------------------------
+        # occ[z] is only bounded from below (anyone seated there forces it on); minimising spare and tidiness pushes
+        # it to its true value.
         tidy_vars = []
+        spare_terms = []
+        self.max_spare = 0
         for z in self.zones:
-            need = min_fill_half_seats(prep.zones[z], s)
-            if need <= 0 or not self.by_zone[z]:
+            if not self.by_zone[z]:
                 continue
             occ = m.NewBoolVar(f"occ_{z}")
-            under = m.NewBoolVar(f"under_{z}")
             for ci in self.by_zone[z]:
                 m.AddImplication(self.x[ci, z], occ)
-            m.Add(self.used[z] >= need * occ - need * under)
-            tidy_vars.append(under)
+            cost = spare_cost(prep.zones[z], lms, s)
+            if cost:
+                spare_terms.append(cost * occ)
+                self.max_spare += cost
+            need = min_fill_half_seats(prep.zones[z], s)
+            if need > 0:
+                under = m.NewBoolVar(f"under_{z}")
+                m.Add(self.used[z] >= need * occ - need * under)
+                tidy_vars.append(under)
         self.tidy_expr = sum(tidy_vars) if tidy_vars else 0
         self.max_tidy = len(tidy_vars)
+        self.spare_expr = sum(spare_terms) if spare_terms else 0
 
         # --- stage objectives (exact lexicographic weights) --------------------------------------------------------
         n2, n3 = self.tier_totals[1], self.tier_totals[2]
-        w2 = n3 + 1
-        w1 = n2 * w2 + n3 + 1
-        l2 = self.max_tidy + 1
-        l1 = self.max_comfort * l2 + self.max_tidy + 1
+        w1 = n2 + 1
+        # rest, most important first: (term to maximise, its range)
+        rest = [(-self.lonely_expr, self.max_lonely), (self.warm_expr[2], n3), (-self.comfort_expr, self.max_comfort),
+                (-self.tidy_expr, self.max_tidy), (-self.spare_expr, self.max_spare)]
+        weight, rest_expr = 1, 0
+        for term, span in reversed(rest):
+            rest_expr = rest_expr + weight * term
+            weight *= span + 1
         self.stage_exprs = {k: _expr(e) for k, e in {
-            "warmth": w1 * self.warm_expr[0] + w2 * self.warm_expr[1] + self.warm_expr[2],
+            "warmth": w1 * self.warm_expr[0] + self.warm_expr[1],
             "social": self.social_expr,
-            "rest": -(l1 * self.lonely_expr + l2 * self.comfort_expr + self.tidy_expr),
+            "rest": rest_expr,
         }.items()}
         self.stages: tuple[str, ...] = STAGES
 
@@ -294,7 +311,6 @@ class SeatingModel:
                 self.move_cost[ci, z] = sum(1 for g in self.cores[ci].members if g in anchor and anchor[g] != z)
             move_terms = [cst * self.x[k] for k, cst in sorted(self.move_cost.items()) if cst]
             self.moves_expr = sum(move_terms) if move_terms else 0
-            self.stage_exprs["tier1"] = _expr(self.warm_expr[0])
             self.stage_exprs["moves"] = _expr(-self.moves_expr)
             self.stages = RESOLVE_STAGES
 
@@ -319,7 +335,7 @@ class SeatingModel:
         return {"warm_tier1": ev(self.warm_expr[0]), "warm_tier2": ev(self.warm_expr[1]),
                 "warm_tier3": ev(self.warm_expr[2]), "social": ev(self.social_expr),
                 "neg_lonely": -ev(self.lonely_expr), "neg_comfort": -ev(self.comfort_expr),
-                "neg_tidiness": -ev(self.tidy_expr)}
+                "neg_tidiness": -ev(self.tidy_expr), "neg_spare": -ev(self.spare_expr)}
 
 
 class _Progress(cp_model.CpSolverSolutionCallback):
@@ -530,7 +546,7 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
     final_values: dict[str, int] = {}
     reproducible = True
     budgets = {"warmth": params.budget_warmth, "social": params.budget_social, "rest": params.budget_rest,
-               "tier1": params.budget_warmth, "moves": params.budget_moves}
+               "moves": params.budget_moves}
     status: Status = "optimal"
 
     # Deterministic greedy start: a hint for the warmth stage, and a floor. The solver never returns warmth worse
@@ -589,7 +605,7 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
         # else: the whole-model search found nothing new; the previous plan still satisfies every lock, so LNS
         # continues from it.
         iters = {"warmth": params.lns_iters_warmth, "social": params.lns_iters_social,
-                 "rest": params.lns_iters_rest, "tier1": params.lns_iters_warmth,
+                 "rest": params.lns_iters_rest,
                  "moves": params.lns_iters_moves}[name]
         if st != cp_model.OPTIMAL and iters:
             t1 = time.perf_counter()
@@ -621,14 +637,11 @@ def solve(inst: Instance, params: SolverParams | None = None, log: EventLog | No
 
 def _locked_message(name: str, v: dict[str, int], st: StageStat) -> str:
     proof = "proven best" if st.status == "optimal" else "best found within budget"
-    if name == "tier1":
-        return f"Tier-1 warmth locked ({proof}): {v['warm_tier1']} most vulnerable guests warm."
     if name == "moves":
         return f"Fewest moves locked ({proof}): {-st.value} already-seated guests moved."
     if name == "warmth":
-        return (f"Warmth locked ({proof}): {v['warm_tier1']} tier-1, {v['warm_tier2']} tier-2, "
-                f"{v['warm_tier3']} tier-3 guests warm.")
+        return f"Warmth locked ({proof}): {v['warm_tier1']} tier-1, {v['warm_tier2']} tier-2 guests warm."
     if name == "social":
         return f"Social locked ({proof}): score {v['social']}."
-    return (f"Comfort locked ({proof}): {-v['neg_lonely']} guests without a familiar face, comfort penalty "
-            f"{-v['neg_comfort']}, {-v['neg_tidiness']} under-filled zones.")
+    return (f"Comfort locked ({proof}): {-v['neg_lonely']} guests without a familiar face, {v['warm_tier3']} other "
+            f"guests warm, comfort penalty {-v['neg_comfort']}, {-v['neg_tidiness']} under-filled zones.")

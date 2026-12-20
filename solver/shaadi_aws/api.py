@@ -5,7 +5,9 @@
   POST   /events                                new event {name}
   GET    /events/{id}                           event, current instance, plans, recent runs
   DELETE /events/{id}                           delete everything (DynamoDB items and S3 objects)
-  POST   /events/{id}/actions                   apply actions {actions, expected_version} (optimistic lock)
+  POST   /events/{id}/actions                   apply actions {actions, expected_version, resolve?, trigger?}
+                                                 (optimistic lock; resolve=true queues a wedding-day re-solve)
+  GET    /events/{id}/changes/{v}               a queued wedding-day change: queued, started (run_id), skipped
   POST   /events/{id}/uploads                   presigned S3 PUT for a guest sheet {filename}
   POST   /events/{id}/import                    parse an uploaded sheet {key, filename}: proposed actions + questions
   POST   /events/{id}/solve                     start a run {seeds?, fresh?, trigger?}
@@ -14,11 +16,14 @@
   GET    /events/{id}/runs/{run}/diagnosis      why there's no plan
   GET    /events/{id}/plans                     plan versions
   GET    /events/{id}/plans/{v}                 one plan: assignment, objective, diff, manifest
+  POST   /events/{id}/plans                     adopt the browser's plan as the accepted one {assignment}
   POST   /events/{id}/plans/{v}/accept|reject|rollback|reproduce
   GET    /events/{id}/why/{guest}?not=Z&version=v   explanation
   POST   /events/{id}/notes/parse               propose rules from guests' notes {items: [{guest, note?}]} (<= 10)
   POST   /events/{id}/notes/confirm             accepted proposals -> actions {guest, note?, accept: [ids]}
   POST   /events/{id}/layout                    place tables + heaters {venue, layout, save?, expected_version?}
+  POST   /events/{id}/seat-links                one "find my seat" link token per seated guest (for QR codes)
+  GET    /seat/{token}                          public: one guest's table in the accepted plan (no login)
   POST   /warm                                  wake the solver container (cold starts)
 """
 from __future__ import annotations
@@ -34,7 +39,7 @@ import boto3
 from pydantic import ValidationError
 
 from shaadi.actions import ActionList, AddGuests, apply_actions
-from shaadi.canonical import instance_hash
+from shaadi.canonical import instance_hash, plan_hash
 from shaadi.explain import why_here, why_not
 from shaadi.demo import demo_instance
 from shaadi.layout import layout_report
@@ -45,6 +50,7 @@ from shaadi.nl.llm import PRIMARY_MODEL, SECOND_MODEL
 from shaadi.resolve import NameIndex
 from shaadi.plans import diff
 from shaadi.sheet import import_sheet
+from shaadi.verify import verify
 
 from .store import Conflict, NotFound, Store
 
@@ -200,9 +206,22 @@ def post_actions(who, body, query, eid):
     errors = [i for i in issues if i.severity == "error"]
     if errors and body.get("strict", True):
         raise HttpError(422, "some actions could not be applied", issues=[i.model_dump() for i in issues])
+    if body.get("resolve") and not meta["accepted"]:
+        raise HttpError(409, "no accepted plan to re-seat from: adopt or accept one first")
     meta = store().update_instance(eid, expected, new)
-    return {"instance_version": meta["instance_version"], "issues": [i.model_dump() for i in issues],
-            "instance_hash": instance_hash(new)}
+    out = {"instance_version": meta["instance_version"], "issues": [i.model_dump() for i in issues],
+           "instance_hash": instance_hash(new)}
+    if body.get("resolve"):
+        trigger = str(body.get("trigger") or "wedding-day change")[:120]
+        store().put_change(meta, meta["instance_version"], trigger)
+        out["change"] = meta["instance_version"]
+    return out
+
+
+@route("GET", "/events/{eid}/changes/{v}")
+def get_change(who, body, query, eid, v):
+    _event(eid, who)
+    return {"change": store().change(eid, int(v))}
 
 
 MAX_RELATIONS, MAX_ZONES, MAX_HEATERS = 20_000, 300, 60
@@ -352,6 +371,73 @@ def get_plan(who, body, query, eid, v):
     if query.get("with_instance"):                 # the exact (canonical) wedding this plan was solved for
         out["instance"] = store().get_json(p["instance_key"])
     return out
+
+
+@route("POST", "/events/{eid}/plans")
+def adopt_plan(who, body, query, eid):
+    """The browser owns the wedding: its plan (from any solve, or the demo) becomes the accepted plan that the next
+    re-solve is anchored on. The server checks it against the stored wedding first."""
+    meta = _event(eid, who)
+    assignment = body.get("assignment")
+    if not isinstance(assignment, dict) or not all(isinstance(k, str) and isinstance(z, str)
+                                                    for k, z in assignment.items()):
+        raise HttpError(400, "assignment: an object of guest id -> table id")
+    st = store()
+    inst = st.instance(meta)
+    rep = verify(inst, Plan(assignment=assignment), check_local=False)
+    if rep.violations:
+        raise HttpError(422, "this plan breaks a rule for the stored wedding",
+                        violations=[x.model_dump() for x in rep.violations[:10]])
+    h = plan_hash(assignment)
+    if meta["accepted"]:
+        cur = st.plan(eid, meta["accepted"])
+        if cur["plan_hash"] == h and cur["instance_key"] == meta["instance_key"]:
+            return {"accepted": meta["accepted"], "plan_hash": h}
+    summary = {"trigger": "adopted from the browser", "plan_hash": h, "instance_key": meta["instance_key"],
+               "objective": rep.objective, "moved": 0}
+    doc = {"assignment": assignment, "objective": rep.objective, "instance_key": meta["instance_key"],
+           "trigger": "adopted from the browser"}
+    return {"accepted": st.adopt(eid, summary, doc), "plan_hash": h}
+
+
+@route("POST", "/events/{eid}/seat-links")
+def seat_links(who, body, query, eid):
+    meta = _event(eid, who)
+    if not meta["accepted"]:
+        raise HttpError(409, "no accepted plan yet: adopt or accept one first")
+    st = store()
+    plan = st.plan_doc(st.plan(eid, meta["accepted"]))
+    return {"tokens": st.seat_tokens(meta, sorted(plan["assignment"]))}
+
+
+@route("GET", "/seat/{token}")
+def seat(who, body, query, token):
+    """What a guest sees after scanning their QR code: their own name and table, where it is, and the stage. Read from
+    the accepted plan every time, so a re-seat on the day moves them on their phone too. Nobody else's name."""
+    if not re.fullmatch(r"[0-9a-f]{24}", token):
+        raise NotFound("seat link")
+    st = store()
+    link = st.seat_link(token)
+    meta = st.meta(link["event_id"])
+    if not meta["accepted"]:
+        raise NotFound("seat link")
+    p = st.plan(meta["id"], meta["accepted"])
+    plan = st.plan_doc(p)
+    inst = st.instance(meta, p["instance_key"])
+    g = next((x for x in inst.guests if x.id == link["guest"]), None)
+    zid = plan["assignment"].get(link["guest"])
+    z = next((x for x in inst.venue.zones if x.id == zid), None)
+    if g is None:
+        raise NotFound("seat link")
+    v = inst.venue
+    return {"event": inst.event_name, "name": g.name,
+            "table": (z.name or z.id) if z else None,
+            "table_at": {"x": z.x, "y": z.y, "w": z.w or 15} if z else None,
+            "venue": {"width": v.width, "depth": v.depth},
+            "landmarks": [{"kind": l.kind, "x": l.x, "y": l.y, "w": l.w, "h": l.h, "name": l.name}
+                          for l in v.landmarks if l.kind in ("stage", "entrance", "washroom")],
+            "tables": [{"x": t.x, "y": t.y, "w": t.w or 15} for t in v.zones if t.status == "active"],
+            "updated": p.get("accepted_at") or p.get("created")}
 
 
 @route("POST", "/events/{eid}/plans/{v}/accept")

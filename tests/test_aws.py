@@ -484,3 +484,83 @@ def test_note_parse_says_which_reader_answered(aws, monkeypatch):
                      {"items": [{"guest": me["id"], "note": f"{other['name']} se door rakhna, must"}]}, who)
     assert code == 200 and out["extractor"] == "rules", out
     assert out["results"][0]["proposals"], "the rule reader still reads the note"
+
+
+def test_wedding_day_change_flows_from_the_table_to_a_re_solve(aws):
+    """Adopt the browser's plan, record a change, and let the SQS consumer start one anchored re-solve."""
+    from shaadi.model import Instance
+    from shaadi.solve import solve
+    from shaadi_aws import changes
+    eid, who = sandbox()
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    inst = Instance.model_validate(ev["instance"])
+    v0 = ev["event"]["instance_version"]
+    plan = solve(inst, SolverParams(**FAST)).assignment
+    # a change before any accepted plan is refused: there's nothing to re-seat from
+    acts = [{"type": "set_heater", "heater": inst.venue.heaters[0].id, "status": "failed"}]
+    assert call("POST", f"/events/{eid}/actions", {"actions": acts, "expected_version": v0, "resolve": True},
+                who)[0] == 409
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    assert ev["event"]["instance_version"] == v0                    # and the refused change wasn't saved
+    # a broken plan can't be adopted; the real one can, and adopting it again is a no-op
+    gone = {g: "nowhere" for g in plan}
+    assert call("POST", f"/events/{eid}/plans", {"assignment": gone}, who)[0] == 422
+    code, a = call("POST", f"/events/{eid}/plans", {"assignment": plan}, who)
+    assert code == 200, a
+    assert call("POST", f"/events/{eid}/plans", {"assignment": plan}, who)[1]["accepted"] == a["accepted"]
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    v0 = ev["event"]["instance_version"]
+    code, out = call("POST", f"/events/{eid}/actions", {"actions": acts, "expected_version": v0, "resolve": True,
+                                                        "trigger": "heater H1 failed"}, who)
+    assert code == 200 and out["change"] == v0 + 1, out
+    _, c = call("GET", f"/events/{eid}/changes/{out['change']}", who=who)
+    assert c["change"]["status"] == "queued" and c["change"]["summary"] == "heater H1 failed"
+
+    def msg(v, mid="m"):
+        return {"messageId": mid, "body": json.dumps({"detail-type": "WeddingChanged",
+                                                      "detail": {"event_id": eid, "version": str(v)}})}
+    # SQS delivers the same message twice, plus junk: exactly one run starts, anchored on the adopted plan
+    r = changes.handler({"Records": [msg(out["change"]), msg(out["change"], "m2"), {"messageId": "x", "body": "{"}]})
+    assert len(r["started"]) == 1
+    assert changes.handler({"Records": [msg(out["change"])]})["started"] == []
+    _, c = call("GET", f"/events/{eid}/changes/{out['change']}", who=who)
+    assert c["change"]["status"] == "started"
+    run = aws.run(eid, c["change"]["run_id"])
+    assert run["anchor_version"] == a["accepted"] and "heater H1 failed" in run["trigger"]
+    # a change overtaken by a newer edit is skipped, not solved
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    v1 = ev["event"]["instance_version"]
+    _, o1 = call("POST", f"/events/{eid}/actions", {"actions": [], "expected_version": v1, "resolve": True}, who)
+    call("POST", f"/events/{eid}/actions", {"actions": [], "expected_version": o1["change"]}, who)
+    assert changes.handler({"Records": [msg(o1["change"])]})["started"] == []
+    _, c = call("GET", f"/events/{eid}/changes/{o1['change']}", who=who)
+    assert c["change"]["status"] == "skipped"
+
+
+def test_find_my_seat_links_follow_the_accepted_plan(aws):
+    from shaadi.model import Instance
+    from shaadi.solve import solve
+    eid, who = sandbox()
+    assert call("POST", f"/events/{eid}/seat-links", {}, who)[0] == 409             # nothing accepted yet
+    _, ev = call("GET", f"/events/{eid}", who=who)
+    inst = Instance.model_validate(ev["instance"])
+    plan = solve(inst, SolverParams(**FAST)).assignment
+    assert call("POST", f"/events/{eid}/plans", {"assignment": plan}, who)[0] == 200
+    code, out = call("POST", f"/events/{eid}/seat-links", {}, who)
+    assert code == 200 and set(out["tokens"]) == set(plan)
+    g = sorted(plan)[0]
+    tok = out["tokens"][g]
+    # stable across calls (a printed QR keeps working), and the token itself isn't stored
+    assert call("POST", f"/events/{eid}/seat-links", {}, who)[1]["tokens"][g] == tok
+    assert not aws.t.get_item(Key={"pk": f"SEAT#{tok}", "sk": "META"}).get("Item")
+    code, s = call("GET", f"/seat/{tok}")                                            # public: no login
+    names = {z.id: z.name or z.id for z in inst.venue.zones}
+    assert code == 200 and s["table"] == names[plan[g]] and s["name"] == next(x.name for x in inst.guests if x.id == g)
+    assert "guests" not in s and all("name" not in t for t in s["tables"])          # nobody else's name
+    # a new accepted plan moves the guest on their phone
+    other = next(z for z in names if z != plan[g])
+    moved = dict(plan)
+    moved[g] = other
+    if call("POST", f"/events/{eid}/plans", {"assignment": moved}, who)[0] == 200:
+        assert call("GET", f"/seat/{tok}")[1]["table"] == names[other]
+    assert call("GET", "/seat/" + "0" * 24)[0] == 404 and call("GET", "/seat/nope")[0] == 404

@@ -204,10 +204,12 @@ class Settings(_Strict):
     # Social
     household_weight: int = Field(3, ge=0, le=5, description="Soft reward per household pair seated together.")
     # Comfort (all distances in decimetres)
-    dj_noise_radius: int = 80
-    washroom_far: int = 300
+    dj_noise_radius: int = Field(80, description="Elders this close to the DJ, dance floor or bar pay a penalty.")
+    washroom_far: int = Field(100, description="Free distance from an elder to a washroom; each started "
+                                               "stage_unit beyond it costs a point.")
     stage_unit: int = 50
-    counter_far: int = 250
+    counter_far: int = Field(100, description="Free distance from a veg/Jain guest to their counter; each started "
+                                              "stage_unit beyond it costs a point.")
     # Tidiness
     min_fill_pct: int = Field(50, ge=0, le=100)
     # Determinism

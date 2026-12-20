@@ -23,7 +23,7 @@ def brute_force(inst: Instance) -> tuple[int, ...] | None:
 
 
 def brute_resolve(inst: Instance, anchor: dict[str, str]) -> tuple[int, int] | None:
-    """Best (warm tier-1, -moves) over every valid plan: the re-solve's first two stages, exactly."""
+    """Best (warm tier-1, warm tier-2, -moves) over every valid plan: the re-solve's first two stages, exactly."""
     inst = canonicalize(inst)
     seated = sorted({g.id for g in inst.guests if g.seated})
     zones = [z.id for z in inst.venue.zones if z.status == "active"]
@@ -33,7 +33,8 @@ def brute_resolve(inst: Instance, anchor: dict[str, str]) -> tuple[int, int] | N
         if violations(inst, plan):
             continue
         moves = sum(1 for g, z in plan.assignment.items() if g in anchor and anchor[g] != z)
-        key = (objective(inst, plan)["warm_tier1"], -moves)
+        o = objective(inst, plan)
+        key = (o["warm_tier1"], o["warm_tier2"], -moves)
         if best is None or key > best:
             best = key
     return best

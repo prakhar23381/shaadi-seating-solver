@@ -122,7 +122,8 @@ def test_doubling_soft_weights_doubles_social(inst):
         "settings": inst.settings.model_copy(update={"household_weight": 2 * inst.settings.household_weight})})
     r2 = _optimal(doubled)
     assert r2 is not None
-    assert vec(r2.objective)[:3] == vec(r.objective)[:3]
+    warm = ("warm_tier1", "warm_tier2", "warm_tier3")
+    assert [r2.objective[k] for k in warm] == [r.objective[k] for k in warm]
     assert r2.objective["social"] == 2 * r.objective["social"]
 
 

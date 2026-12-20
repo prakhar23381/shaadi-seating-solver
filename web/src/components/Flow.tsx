@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, type ChangeEvent } from "react";
 import Planner from "./Planner";
+import DayChanges, { type Proposal } from "./DayChanges";
+import QrSheet from "./QrSheet";
 import GuestTable from "./GuestTable";
 import NotesStep from "./NotesStep";
 import SolveStory from "./SolveStory";
@@ -82,7 +84,8 @@ export default function Flow({ step, demo, go }: Props) {
                        onPlaced={(instance, layoutEvents) => { change({ type: "venue", instance, layoutEvents }); go("solve"); }} />
         )}
         {step === "solve" && <SolveStep w={w} auto={auto} onSolved={(events) => { setAuto(false); change({ type: "solved", events }); go("plan"); }} />}
-        {step === "plan" && <PlanStep w={w} go={go} onResolve={() => { setAuto(true); go("solve"); }} />}
+        {step === "plan" && <PlanStep w={w} go={go} onResolve={() => { setAuto(true); go("solve"); }}
+                                      onChanged={(instance, events) => change({ type: "changed", instance, events })} />}
       </main>
     </div>
   );
@@ -338,9 +341,21 @@ function SolveStep({ w, auto, onSolved }: { w: Wedding; auto: boolean; onSolved:
 }
 
 // --- 5. Plan ---------------------------------------------------------------------------------------------------------
-function PlanStep({ w, go, onResolve }: { w: Wedding; go: Props["go"]; onResolve: () => void }) {
-  const model = useMemo(() => buildModel(w.instance), [w.instance]);
-  const fr = useMemo(() => toFrames(w.events), [w.events]);
+function PlanStep({ w, go, onResolve, onChanged }: {
+  w: Wedding; go: Props["go"]; onResolve: () => void; onChanged: (instance: Instance, events: SolverEvent[]) => void;
+}) {
+  const [changing, setChanging] = useState(false);
+  const [cards, setCards] = useState(false);
+  const [proposal, setProposal] = useState<Proposal | null>(null);
+  // while a change is proposed the map shows the new plan; the kept plan stays in the wedding until "Keep"
+  const instance = proposal?.instance ?? w.instance;
+  const events = useMemo(() => (proposal ? joinRuns(w.layoutEvents, proposal.events) : w.events), [proposal, w.layoutEvents, w.events]);
+  const model = useMemo(() => buildModel(instance), [instance]);
+  const fr = useMemo(() => toFrames(events), [events]);
+  const keptSeats = useMemo(() => {
+    const f = toFrames(w.events);
+    return f[f.length - 1]?.seats ?? new Map<string, string>();
+  }, [w.events]);
   const exportCsv = () => {
     const seats = fr[fr.length - 1]?.seats ?? new Map<string, string>();
     const zone = new Map(w.instance.venue.zones.map((z) => [z.id, z.name]));
@@ -356,10 +371,29 @@ function PlanStep({ w, go, onResolve }: { w: Wedding; go: Props["go"]; onResolve
     URL.revokeObjectURL(a.href);
   };
   return (
-    <Planner model={model} events={w.events} frames={fr} onHome={() => go(null)} onVenue={() => go("venue")} embedded
-             actions={<>
-               <button className="btn" onClick={onResolve} title="Seat everyone again with the same guests, notes and tables">Seat again</button>
-               <button className="btn primary" onClick={exportCsv} title="A CSV with every guest's table">Download the plan</button>
-             </>} />
+    <>
+      <Planner key={proposal ? "proposal" : "kept"} model={model} events={events} frames={fr} onHome={() => go(null)}
+               onVenue={() => go("venue")} embedded
+               actions={<>
+                 <button className="btn" onClick={() => setChanging(true)} aria-pressed={changing}
+                         title="A heater failed, a family turned up, a table can't be used: re-seat with the fewest moves">Something changed</button>
+                 <button className="btn" onClick={onResolve} title="Seat everyone again with the same guests, notes and tables">Seat again</button>
+                 <button className="btn" onClick={() => setCards(true)} disabled={!!proposal}
+                         title="A QR code per guest: they scan it and see their table">Seat cards</button>
+                 <button className="btn primary" onClick={exportCsv} title="A CSV with every guest's table">Download the plan</button>
+               </>} />
+      {cards && <QrSheet model={model} seats={keptSeats} onClose={() => setCards(false)} />}
+      {changing && (
+        <DayChanges instance={w.instance} seats={keptSeats} onPreview={setProposal} onClose={() => setChanging(false)}
+                    onKeep={(p) => {
+                      const events = joinRuns(w.layoutEvents, p.events);
+                      onChanged(p.instance, events);
+                      // the server serves seat links from its accepted plan: make it this one (AWS only)
+                      const f = toFrames(events);
+                      backend().adopt(p.instance, Object.fromEntries(f[f.length - 1]?.seats ?? [])).catch(() => {});
+                      setProposal(null); setChanging(false);
+                    }} />
+      )}
+    </>
   );
 }

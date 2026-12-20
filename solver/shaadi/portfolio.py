@@ -50,8 +50,8 @@ def _moves(anchor: Plan | None, assignment: dict[str, str]) -> int:
 
 
 def _rank_vector(vector: list[int], moves: int, anchored: bool) -> list[int]:
-    """Re-solves rank by (tier-1 warmth, fewest moves, the rest), the same order the solver uses."""
-    return [vector[0], -moves, *vector[1:]] if anchored else list(vector)
+    """Re-solves rank by (tier-1 warmth, tier-2 warmth, fewest moves, the rest), the same order the solver uses."""
+    return [vector[0], vector[1], -moves, *vector[2:]] if anchored else list(vector)
 
 
 def _rank(c: Candidate, order: int) -> tuple:

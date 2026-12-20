@@ -5,12 +5,18 @@ import { Construct } from "constructs";
 import * as apigwv2 from "aws-cdk-lib/aws-apigatewayv2";
 import { HttpLambdaIntegration, WebSocketLambdaIntegration } from "aws-cdk-lib/aws-apigatewayv2-integrations";
 import { HttpLambdaAuthorizer, HttpLambdaResponseType } from "aws-cdk-lib/aws-apigatewayv2-authorizers";
+import * as cloudwatch from "aws-cdk-lib/aws-cloudwatch";
 import * as cognito from "aws-cdk-lib/aws-cognito";
 import { Platform } from "aws-cdk-lib/aws-ecr-assets";
 import * as sfn from "aws-cdk-lib/aws-stepfunctions";
 import * as tasks from "aws-cdk-lib/aws-stepfunctions-tasks";
 import * as budgets from "aws-cdk-lib/aws-budgets";
 import * as dynamodb from "aws-cdk-lib/aws-dynamodb";
+import * as events from "aws-cdk-lib/aws-events";
+import * as eventTargets from "aws-cdk-lib/aws-events-targets";
+import { SqsEventSource } from "aws-cdk-lib/aws-lambda-event-sources";
+import * as pipes from "aws-cdk-lib/aws-pipes";
+import * as sqs from "aws-cdk-lib/aws-sqs";
 import * as iam from "aws-cdk-lib/aws-iam";
 import * as lambda from "aws-cdk-lib/aws-lambda";
 import * as logs from "aws-cdk-lib/aws-logs";
@@ -232,6 +238,55 @@ export class ShaadiStack extends cdk.Stack {
     machine.grantStartExecution(apiFn);
     solverFn.grantInvoke(apiFn);
 
+    // Wedding-day changes, event-driven. POST /actions with resolve=true writes a CHANGE# item; the table's stream
+    // carries the insert through an EventBridge pipe (only CHANGE# inserts pass its filter) to a bus; a rule queues
+    // it in SQS, whose short delivery delay and batching window debounce a burst of edits into one re-solve.
+    const changeBus = new events.EventBus(this, "ChangeBus");
+    const changeDlq = new sqs.Queue(this, "ChangeDlq", { retentionPeriod: cdk.Duration.days(4), enforceSSL: true });
+    const changeQueue = new sqs.Queue(this, "ChangeQueue", {
+      deliveryDelay: cdk.Duration.seconds(2),
+      visibilityTimeout: cdk.Duration.seconds(90),
+      retentionPeriod: cdk.Duration.hours(1),
+      enforceSSL: true,
+      deadLetterQueue: { queue: changeDlq, maxReceiveCount: 3 },
+    });
+    new events.Rule(this, "ChangeRule", {
+      eventBus: changeBus,
+      eventPattern: { source: ["shaadi.changes"], detailType: ["WeddingChanged"] },
+      targets: [new eventTargets.SqsQueue(changeQueue)],
+    });
+    const pipeRole = new iam.Role(this, "ChangePipeRole", { assumedBy: new iam.ServicePrincipal("pipes.amazonaws.com") });
+    table.grantStreamRead(pipeRole);
+    changeBus.grantPutEventsTo(pipeRole);
+    new pipes.CfnPipe(this, "ChangePipe", {
+      roleArn: pipeRole.roleArn,
+      source: table.tableStreamArn!,
+      sourceParameters: {
+        dynamoDbStreamParameters: { startingPosition: "LATEST", batchSize: 10, maximumRetryAttempts: 3 },
+        filterCriteria: {
+          filters: [{ pattern: JSON.stringify({ eventName: ["INSERT"], dynamodb: { Keys: { sk: { S: [{ prefix: "CHANGE#" }] } } } }) }],
+        },
+      },
+      target: changeBus.eventBusArn,
+      targetParameters: {
+        eventBridgeEventBusParameters: { source: "shaadi.changes", detailType: "WeddingChanged" },
+        inputTemplate: '{"event_id": <$.dynamodb.NewImage.event_id.S>, "version": <$.dynamodb.NewImage.version.N>}',
+      },
+    });
+    const changeFn = new lambda.DockerImageFunction(this, "ChangeFn", {
+      code: image("shaadi_aws.changes.handler"),
+      architecture: lambda.Architecture.ARM_64,
+      memorySize: 512,
+      timeout: cdk.Duration.seconds(60),
+      environment: { ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn },
+      tracing: lambda.Tracing.ACTIVE,
+      logGroup: logGroup("ChangeLogs"),
+    });
+    changeFn.addEventSource(new SqsEventSource(changeQueue, { batchSize: 10, maxBatchingWindow: cdk.Duration.seconds(3) }));
+    table.grantReadWriteData(changeFn);
+    bucket.grantRead(changeFn);
+    machine.grantStartExecution(changeFn);
+
     const authFn = new lambda.DockerImageFunction(this, "AuthFn", {
       code: image("shaadi_aws.auth.authorizer"),
       architecture: lambda.Architecture.ARM_64,
@@ -257,11 +312,65 @@ export class ShaadiStack extends cdk.Stack {
       });
     }
     api.addRoutes({ path: "/warm", methods: [apigwv2.HttpMethod.POST], integration: apiInt, authorizer });
+    // "Find my seat": a guest scans their QR code, so this one read is public. The token is unguessable and the
+    // answer names only that guest; throttled like the sandbox.
+    const [seatRoute] = api.addRoutes({ path: "/seat/{token}", methods: [apigwv2.HttpMethod.GET], integration: apiInt });
     // A demo sandbox runs a generator and writes S3 + DynamoDB: allow a trickle, not a flood.
     // routeSettings is raw JSON (PascalCase), and the route must exist before the stage refers to it.
-    stage.routeSettings = { "POST /sandbox": { ThrottlingBurstLimit: 3, ThrottlingRateLimit: 0.5 } };
+    stage.routeSettings = {
+      "POST /sandbox": { ThrottlingBurstLimit: 3, ThrottlingRateLimit: 0.5 },
+      "GET /seat/{token}": { ThrottlingBurstLimit: 20, ThrottlingRateLimit: 10 },
+    };
     stage.node.addDependency(sandboxRoute);
+    stage.node.addDependency(seatRoute);
 
+    // One page for the demo and for operating it: solve runs, how long each part takes, errors, and the change queue.
+    const fns: [string, lambda.IFunction][] = [["API", apiFn], ["Solver steps", solverFn], ["Changes", changeFn]];
+    const dash = new cloudwatch.Dashboard(this, "Dashboard", {
+      dashboardName: "ShaadiSeating",
+      defaultInterval: cdk.Duration.hours(6),
+    });
+    dash.addWidgets(
+      new cloudwatch.GraphWidget({
+        title: "Solve runs (Step Functions)",
+        left: [machine.metricStarted({ label: "Started" }), machine.metricSucceeded({ label: "Succeeded" }),
+               machine.metricFailed({ label: "Failed" }), machine.metricTimedOut({ label: "Timed out" })],
+        width: 8,
+      }),
+      new cloudwatch.GraphWidget({
+        title: "Solve run time (p50, p90)",
+        left: [machine.metricTime({ statistic: "p50", label: "p50" }), machine.metricTime({ statistic: "p90", label: "p90" })],
+        width: 8,
+      }),
+      new cloudwatch.GraphWidget({
+        title: "Wedding-day changes (SQS)",
+        left: [changeQueue.metricNumberOfMessagesSent({ label: "Queued" }),
+               changeQueue.metricNumberOfMessagesDeleted({ label: "Handled" }),
+               changeDlq.metricApproximateNumberOfMessagesVisible({ label: "Dead letters" })],
+        width: 8,
+      }),
+    );
+    dash.addWidgets(
+      new cloudwatch.GraphWidget({
+        title: "Lambda duration, p90 (ms)",
+        left: fns.map(([n, f]) => f.metricDuration({ statistic: "p90", label: n })),
+        width: 8,
+      }),
+      new cloudwatch.GraphWidget({
+        title: "Lambda errors and throttles",
+        left: fns.flatMap(([n, f]) => [f.metricErrors({ label: `${n} errors` }), f.metricThrottles({ label: `${n} throttles` })]),
+        width: 8,
+      }),
+      new cloudwatch.GraphWidget({
+        title: "API requests (HTTP API)",
+        left: [api.metricCount({ label: "Requests" }), api.metricClientError({ label: "4xx" }), api.metricServerError({ label: "5xx" })],
+        width: 8,
+      }),
+    );
+
+    new cdk.CfnOutput(this, "DashboardUrl", {
+      value: `https://${this.region}.console.aws.amazon.com/cloudwatch/home?region=${this.region}#dashboards:name=ShaadiSeating`,
+    });
     new cdk.CfnOutput(this, "WsUrl", { value: `${wsStage.url}` });
     new cdk.CfnOutput(this, "UserPoolId", { value: userPool.userPoolId });
     new cdk.CfnOutput(this, "UserPoolClientId", { value: userPoolClient.userPoolClientId });

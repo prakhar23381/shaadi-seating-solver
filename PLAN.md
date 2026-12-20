@@ -98,17 +98,19 @@ Variables: `x[c,z] ∈ {0,1}` for core c in zone z (≈ 250 cores × 40 zones �
 **Objective, solved lexicographically.** Each stage is solved, its value locked as a constraint (± configured tolerance), then the next stage runs.
 
 *Initial solve:*
-1. **Warmth fairness (leximin over need tiers):** maximise warm tier-1 people, then tier-2, then tier-3. Ties broken by `hash(seed, guest_id)`, so nobody is favoured by list order.
+1. **Warmth fairness for guests who need it (leximin over need tiers):** maximise warm tier-1 people, then tier-2. Ties broken by `hash(seed, guest_id)`, so nobody is favoured by list order.
 2. **Social:** Σ rewards − Σ penalties (includes households).
 3. **No one alone among strangers:** counted per *person*, not per core. A guest is lonely when nobody in their zone is tied to them (must_together, a positive prefer, or the same household). Infants are excluded. Penalise the count.
-4. **Comfort:** VIPs near the stage, elders away from DJ noise and near washrooms, Jain/veg guests near the matching counter, shared language.
-5. **Tidiness:** penalise each *occupied* zone that is below a minimum fill. Unused zones cost 0. Symmetry breaking across identical zones.
+4. **Warmth for everyone else (tier 3).** Changed Dec 20 (Phase 5d): it used to rank before social, so a warm seat for a young guest outranked keeping friends together.
+5. **Comfort:** VIPs near the stage; elders away from the DJ, dance floor and bar, and near washrooms; Jain/veg guests near the matching counter. Distances score one point per started 5 m past a free distance, so nearer is always better. (Shared language: not built, see 5d.)
+6. **Tidiness:** penalise each *occupied* zone that is below a minimum fill. Unused zones cost 0. Symmetry breaking across identical zones.
+7. **Spare tables at the back:** each table in use costs 1 + its distance to the stage in 5 m steps, so the empty tables are the furthest ones.
 
 *Re-solve (late RSVPs, cancellations, heater failure):*
 1. Hard rules.
-2. **Tier-1 warmth** (so a heater failure always re-warms the most vulnerable).
+2. **Warmth for everyone who needs it, tier 1 then tier 2** (so a heater failure always re-warms them first). Changed Dec 20: tier 2 used to come after fewest moves, so an over-65 could be left cold to save one move.
 3. **Fewest moves:** the number of guests seated in the anchor plan who change zone (each guest counts 1; new guests are free). The anchor is hinted to CP-SAT block by block.
-4. Tier-2 and tier-3 warmth, then social, comfort, tidiness.
+4. Social, loneliness, tier-3 warmth, comfort, tidiness, spare tables.
 - The same deterministic LNS as a fresh solve runs after each stage, with the re-solve's own stage order, so "moves" is never traded away for a lower-priority gain.
 - The seed portfolio ranks re-solve candidates by (tier-1 warmth, fewest moves, the rest), so the greedy fallback, which ignores the anchor, can't win by reshuffling everyone.
 - Output: a proposed plan version with a diff ("1 guest moved, 10 newly seated, 0 of the most vulnerable lost warmth."). Only the newest proposal can be accepted; a result anchored on anything but the current accepted plan is refused as stale; rollback creates a new accepted version (`shaadi/plans.py`).
@@ -488,7 +490,103 @@ Guests and Notes come before Venue because the number of tables depends on how m
 - Killing the socket mid-run still ends on the same plan hash.
 - The lab is absent from the production bundle (grep the built JS for lab-only text such as "Copy CSS").
 
+**Status (Dec 20):**
+- Light wedding-card redesign, example notes for any guest list, a room sized to the guest count, zoom and drag on the floor plan, and a fix for a tooltip that froze the page. Layout solver: distance is measured straight to the couple, and only tables within 5 m block a view, so tables gather in front of the stage. Committed 8295e55 and pushed; Amplify deploys the frontend.
+- The backend is **not** deployed yet: the AWS layout solver still runs the old code until `cdk deploy`.
+
+### Phase 5d: Do better for guests who don't strictly need it (Sun, ~2 h)
+**Goal:** once the hard needs are met, the solvers keep improving things for everyone else instead of stopping at "good enough". Found by a sweep of both solvers after the heaters in an 83-guest plan warmed only 4 of 10 tables.
+
+**Already fine:** the seating solver already tries to warm every guest, not only those who need it, and every friendship counts toward the friends-together score.
+
+**Decided Dec 20:** build fixes 1–4 and item 5 today (order: need, then friends, then everyone else's warmth). Items 6–8 wait for after submission. Phase 6 runs today as well.
+
+**Found while building:** the layout's CP-SAT stages ran without the LP relaxation and mostly hit their time budget unproven. 300 guests took 56 s to lay out, but the layout runs inside the API request, which AWS cuts off at 29 s. With the full LP (linearization level 2) the same layout takes 5.5 s, and is better (score 52,668 vs 56,272 in a 53.5 × 42 m room). The heater stages are all proven optimal in about 2 s: the demo gets all 16 tables warm with 5 heaters, where before 2 heaters warmed 8.
+
+**Fixes for today, each small and inside one scoring step:**
+1. **Heaters warm as many seats as possible** (`layout._place_heaters`).
+   - Today, once the guests who need warmth are covered, any heater placement scores the same, and the solver uses as few heaters as it can. So heaters can face the stage and leave heaters unused.
+   - New order:
+     1. most at-risk guests warm (hard);
+     2. 65+ and walking-aid guests warm;
+     3. **most warm seats overall**, using up to the heaters allowed;
+     4. fewest heaters for that;
+     5. mirrored pairs;
+     6. **most heat on seats** rather than on empty floor.
+   - Measured on the demo:
+
+     | Heaters allowed | Warm tables now | Warm tables with the fix |
+     |---|---|---|
+     | 2 | 8/16 | 8/16 |
+     | 3 | 4/16 | 10/16 |
+     | 6 | 8/16 | 14/16 |
+
+     Heater placement takes about 14 s instead of 2 s. Time the 300-guest sheet before committing.
+2. **Fill the tables nearest the stage first** (seating comfort step). About 10% of seats are spare, so a table or two stays empty, and today nothing decides which one. A small tie-break per empty seat, weighted by distance to the stage, makes the empty tables the back ones.
+3. **Comfort scored by distance, not a pass/fail limit** (`rules.comfort_breakdown`). Today an elder 29 m from a washroom scores the same as one 2 m away, and the same goes for veg or Jain guests and their food counter. Score per 5 m past a small free distance, the way the distance to the stage is already scored for important guests. The verifier uses the same rule, so its scores stay consistent.
+4. **Dance floor and bar count like the DJ**: elders aren't seated near them. Today these landmarks can be placed but nothing uses them.
+
+**Needs a decision (policy):**
+5. **When guests who don't need warmth get it.** Today a warm seat for any guest, a 25-year-old included, outranks every friendship: warmth is fully decided before friends are seated together. Proposal: first warm the guests who need it, then seat friends together, then warm everyone else.
+
+**After submission (they change the verifier and the explanations):**
+6. **Warmer is better, not just warm.** Warmth is 0–3, but the solver only checks whether a table reaches 2. Prefer warmth 3 for at-risk guests, and 1 over 0 for guests left cold.
+7. **Languages.** The sheet's languages column and notes like "sirf Bangla bolti hain" are read, but nothing uses them. Count a guest with no shared language at their table as a comfort cost.
+8. **Walker users** get a soft preference for step-free tables near an entrance, as wheelchair users already get as a hard rule.
+
+**Each change alters plans, so after any of them:**
+- regenerate the demo (`scripts/make_demo.py`);
+- update the tests that pin numbers;
+- run fast tests, then `pytest -m slow` (~37 min, in the background), then `npm run lab:check`;
+- then one commit and push, and one `cdk deploy`.
+
+**Exit criteria:**
+- In the 83-guest venue from the screenshot, heaters sit between tables and more than 4 tables are warm.
+- No front table is left empty while a back table is used.
+- All tests green, and `layout_verify` and `verify` agree with the solvers.
+
+### What we're still waiting on (Dec 20, submission day, deadline 11 PM)
+| Item | Waiting on | Then |
+|---|---|---|
+| Backend deploy of the layout solver change (8295e55) | **You:** `aws login` (session expired) | `cdk deploy`, then the AWS layout check |
+| Amplify deploy of 8295e55 | Nothing, build should be running | Check the live JS bundle for the new code |
+| Phase 5d fixes 1–4 | **Your approval** | About 2 h including tests |
+| Phase 5d item 5 (warmth for guests who don't need it vs friends) | **Your decision** | Part of the same change |
+| Bedrock note reader (Claude Sonnet 5) | AWS: the Marketplace agreement was PENDING on Dec 19. Needs `aws login` to recheck | If available, run the Bedrock eval; otherwise the site says the rules reader answered, as it does now |
+| Phase 6 extras | Time. Not started apart from X-Ray tracing (on) and "why not this table" (in the solver, no UI). Event-driven changes, QR guest page, seats within a table, dashboard, RSVP lines and multiple functions are not built | Propose dropping all but at most one |
+| Phase 7: harden | 5d and the deploy | Full tests and benchmarks, a run through the deployed site, README "For judges", benchmark chart |
+| Phase 8: ship | Phase 7 | Demo video ≤ 3:00 (you record), writeup, repo made **public** (your call, at submit), AWS Builder Center verification (you), submit the form |
+
 ### Phase 6: Extras, in priority order (Sun, until 3 PM)
+**Decided Dec 20, 15:16:** build in this order:
+1. wedding-day changes (item 1, with the Plan-step UI to accept or reject);
+2. "why not this table" (item 5);
+3. CloudWatch dashboard (item 4);
+4. QR "find my seat" (item 2).
+
+The 18:00 feature freeze is dropped ("push on"), so the video is recorded after the build. Items 3, 6 and 7 come after these if time allows.
+
+**Status (Dec 20, 15:45): all four built and tested locally; the AWS parts are not deployed yet.**
+- **Wedding-day changes:**
+  - On the Plan step, "Something changed" offers four changes: a heater fails, a family arrives (with a grandmother of 82), declined guests come, or a table can't be used.
+  - The proposed plan shows on the map with who moved, and you choose Keep or Undo.
+  - AWS path:
+    1. `POST /events/{id}/plans` adopts the browser's plan. The server checks it first.
+    2. `POST /actions` with `resolve` writes a `CHANGE#` item.
+    3. The DynamoDB stream feeds an EventBridge Pipe, which passes only `CHANGE#` inserts to the `ChangeBus`.
+    4. A rule sends them to the SQS `ChangeQueue` (2 s delay, 3 s batching window, dead-letter queue).
+    5. `ChangeFn` collapses each wedding's burst to its newest change, claims it once and starts an anchored Step Functions run.
+    6. The browser follows that run over the WebSocket.
+  - Locally the same is one SSE request (`/api/change/stream`).
+  - Re-solve order changed: tier-2 warmth now comes before fewest moves. With moves first, a heater failure left an over-65 cold rather than move 2 guests.
+- **"Why not another table?":** in the guest panel. Locally it's `/api/why`; on AWS the browser adopts its plan, then calls `GET /why/{guest}?not=`.
+- **CloudWatch dashboard `ShaadiSeating`:** solve runs and run time, Lambda p90 duration, errors and throttles, the change queue and dead letters, and API 4xx/5xx. Its URL is a stack output.
+- **Find my seat:**
+  - "Seat cards" makes a printable sheet with a QR code per guest.
+  - On AWS each code holds a stable, unguessable token: an HMAC under a per-event key, stored only as its SHA-256.
+  - The token opens `#/seat/<token>`, which reads the public, throttled `GET /seat/{token}`. It shows only that guest's name and table on a small floor plan, from the accepted plan, and refreshes every minute.
+  - Keeping a change re-adopts the plan, so the codes show the new table.
+  - Locally the card is packed into the link instead.
 **Goal:** the most impressive extras that fit. Stop at 3 PM wherever you are.
 1. Event-driven changes: EventBridge Pipes (DynamoDB Stream → filter) → bus → SQS debounce → proposed plan.
 2. QR guest page with per-guest tokens ("find my seat").

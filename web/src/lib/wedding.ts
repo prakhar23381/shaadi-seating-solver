@@ -26,6 +26,7 @@ export type Change =
   | { type: "notes-skipped" }
   | { type: "venue"; instance: Instance; layoutEvents: SolverEvent[] }
   | { type: "solved"; events: SolverEvent[] }
+  | { type: "changed"; instance: Instance; events: SolverEvent[] }   // a wedding-day change, re-seated and kept
   | { type: "reset"; wedding: Wedding };
 
 const none = (): Record<Step, boolean> => ({ guests: false, notes: false, venue: false, solve: false, plan: false });
@@ -71,6 +72,9 @@ export function reduce(w: Wedding, c: Change): Wedding {
       const s = advance(w, "solve");
       return { ...w, events: c.events, done: { ...s.done, plan: true }, stale: { ...s.stale, plan: false } };
     }
+    case "changed":
+      // the change is part of the wedding now; every step stays done (the plan was re-seated for it)
+      return { ...w, instance: c.instance, events: c.events };
     case "reset":
       return c.wedding;
   }

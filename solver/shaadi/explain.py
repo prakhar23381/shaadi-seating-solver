@@ -271,4 +271,6 @@ def _cost_text(prep, term, delta, at, after_assign, sub, before_assign) -> str:
         return f"would leave {-delta} more guest(s) with no familiar face"
     if term == "neg_comfort":
         return f"would cost {-delta} comfort point(s) (noise, distance to washrooms, stage or food)"
+    if term == "neg_spare":
+        return "would use a table further from the stage while one nearer stays empty"
     return "would leave a table under-filled"

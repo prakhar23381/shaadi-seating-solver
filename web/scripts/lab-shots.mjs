@@ -97,6 +97,22 @@ const SCENARIOS = [
   { id: "solve-hash", preset: "solve", wide: true, steps: [["click", "Seat the guests"],
     ["until", "location.hash.startsWith('#/w/plan')", 300000], ["wait", 2500], ["log", "document.querySelector('.hash')?.textContent"]] },
   { id: "plan", preset: "plan" },
+  // wedding-day changes: the panel, then (local or AWS) a heater failure re-seated with the fewest moves
+  { id: "why-not", preset: "plan", hash: "#/w/plan?guest=g0001", steps: [["click", "Ask"],
+    ["until", "document.querySelector('.whynot-answer')", 60000], ["log", "document.querySelector('.whynot-answer').innerText"]] },
+  { id: "seat-cards", preset: "plan", steps: [["click", "Seat cards"], ["until", "document.querySelectorAll('.qr-card svg').length > 100", 30000],
+    ["log", "document.querySelectorAll('.qr-card').length + ' cards'"]] },
+  { id: "seat-page", preset: "plan", steps: [["click", "Seat cards"], ["until", "document.querySelector('.qr-code')", 30000],
+    ["eval", "location.hash = new URL(document.querySelector('.qr-code').href).hash; true"], ["until", "document.querySelector('.seat-table')", 10000],
+    ["log", "document.querySelector('.seat-name').innerText + ' -> ' + document.querySelector('.seat-table').innerText"]] },
+  { id: "change-panel", preset: "plan", steps: [["click", "Something changed"], ["wait", 300]] },
+  { id: "change-needs-solver", preset: "plan", steps: [["click", "Something changed"], ["click", "Re-seat with fewest moves"],
+    ["until", "document.querySelector('.day-error, .day-summary')", 240000], ["log", "(document.querySelector('.day-error') || document.querySelector('.day-summary')).innerText"]] },
+  { id: "change-family", preset: "plan", steps: [["click", "Something changed"],
+    ["eval", "[...document.querySelectorAll('.day-kind input')][1].click(); true"], ["click", "Re-seat with fewest moves"],
+    ["until", "document.querySelector('.day-error, .day-summary')", 240000], ["log", "(document.querySelector('.day-error') || document.querySelector('.day-summary')).innerText"],
+    ["eval", "document.querySelector('.day-summary') ? ([...document.querySelectorAll('.day-panel .btn')].find((b) => b.innerText === 'Keep the new plan').click(), true) : true"], ["wait", 800],
+    ["log", "JSON.parse(sessionStorage.getItem('shaadi.wedding')).instance.guests.filter((g) => g.id.startsWith('late')).length + ' late guests kept'"]] },
   { id: "plan-stale", preset: "stale" },
 ];
 

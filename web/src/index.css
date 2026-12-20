@@ -744,3 +744,88 @@ input, select, textarea { font: inherit; color: inherit; }
 .lab-gallery { overflow: auto; padding: var(--s4) var(--s5) var(--s7); display: flex; flex-direction: column; gap: var(--s5); }
 .lab-gallery section { display: flex; flex-direction: column; gap: var(--s3); }
 .lab-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 180px)); gap: var(--s3); }
+
+/* --- Something changed: wedding-day changes, over the map's lower left ------------------------------------------- */
+.day-panel {
+  position: fixed; left: var(--s5); bottom: 132px; z-index: 30; width: min(400px, calc(100vw - 2 * var(--s4)));
+  max-height: calc(100vh - 260px); overflow: auto;
+  display: flex; flex-direction: column; gap: var(--s3); padding: var(--s4) var(--s5) var(--s5);
+  background: var(--surface); border-radius: var(--r-lg); box-shadow: inset 0 0 0 1px var(--line-2), 0 12px 32px rgba(42, 23, 32, .14);
+}
+.day-head { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); }
+.day-head h2 { font-size: var(--t-lg); line-height: 28px; }
+.day-intro, .day-note { color: var(--ink-2); font-size: var(--t-sm); line-height: 22px; }
+.day-kinds { display: flex; flex-direction: column; gap: var(--s2); border: 0; padding: 0; margin: 0; }
+.day-kind {
+  display: grid; grid-template-columns: 20px 1fr; align-items: start; column-gap: var(--s2); row-gap: var(--s2);
+  padding: var(--s3); border-radius: var(--r-md); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer;
+  font-size: var(--t-sm); line-height: 22px;
+}
+.day-kind.on { box-shadow: inset 0 0 0 2px var(--sindoor); background: var(--sindoor-tint); }
+.day-kind input { margin: 4px 0 0; accent-color: var(--sindoor); }
+.day-kind select { grid-column: 2; height: var(--control-sm); border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface); padding: 0 var(--s2); font: inherit; }
+.day-kind:has(input:disabled) { color: var(--ink-3); cursor: default; }
+.day-actions { display: flex; align-items: center; justify-content: flex-end; gap: var(--s2); flex-wrap: wrap; }
+.day-status { margin-right: auto; color: var(--ink-2); font-size: var(--t-sm); line-height: 20px; }
+.day-error { color: var(--unmet); font-size: var(--t-sm); line-height: 22px; }
+.day-trigger { font-weight: 600; }
+.day-summary { color: var(--ink-2); font-size: var(--t-sm); line-height: 22px; }
+.day-moved { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.day-moved li { display: flex; justify-content: space-between; gap: var(--s3); padding: var(--s2) 0; border-bottom: 1px solid var(--line); font-size: var(--t-sm); line-height: 20px; }
+.day-moved li span { color: var(--ink-2); white-space: nowrap; }
+.day-moved li.more { color: var(--ink-3); }
+@media (max-width: 860px) {
+  .day-panel { left: var(--s2); right: var(--s2); bottom: var(--s2); width: auto; max-height: 70vh; }
+}
+
+/* --- Why not another table? (guest panel) ------------------------------------------------------------------------ */
+.whynot { display: flex; flex-direction: column; gap: var(--s2); }
+.whynot-row { display: flex; gap: var(--s2); }
+.whynot-row select { flex: 1; min-width: 0; height: var(--control-sm); border-radius: var(--r-sm); border: 1px solid var(--line-2); background: var(--surface); padding: 0 var(--s2); font: inherit; font-size: var(--t-sm); }
+.whynot-answer { font-size: var(--t-sm); line-height: 22px; color: var(--ink-2); padding: var(--s2) var(--s3); border-radius: var(--r-sm); background: var(--paper-2); }
+.whynot-answer.free { background: var(--sindoor-tint); }
+.whynot-answer.err { color: var(--unmet); background: transparent; padding: 0; }
+
+/* --- Find my seat: the guest's phone page ------------------------------------------------------------------------- */
+.seat-page { min-height: 100vh; max-width: 480px; margin: 0 auto; padding: var(--s7) var(--s5) var(--s6); display: flex; flex-direction: column; align-items: center; text-align: center; gap: var(--s2); }
+.seat-event { color: var(--ink-3); font-size: var(--t-sm); line-height: 20px; }
+.seat-name { font-family: var(--display); font-size: var(--t-xl); line-height: 36px; color: var(--ink); }
+.seat-label { margin-top: var(--s4); color: var(--ink-2); font-size: var(--t-md); }
+.seat-table { font-family: var(--display); font-size: var(--t-2xl); line-height: 52px; color: var(--sindoor); }
+.seat-map { width: 100%; margin-top: var(--s4); }
+.sm-room { fill: var(--surface); stroke: var(--line-2); stroke-width: 3; }
+.sm-lm { fill: var(--paper-2); stroke: var(--line-2); stroke-width: 2; }
+.sm-lm.stage { fill: var(--sindoor-tint); stroke: var(--sindoor); }
+.sm-text { font-size: 18px; fill: var(--ink-2); text-anchor: middle; font-family: inherit; }
+.sm-table { fill: var(--line); }
+.sm-you { fill: var(--sindoor); }
+.sm-ring { fill: none; stroke: var(--sindoor); stroke-width: 4; opacity: .5; }
+.seat-updated { margin-top: var(--s3); color: var(--ink-3); font-size: var(--t-xs); }
+.seat-error { margin-top: var(--s8); color: var(--ink-2); }
+@media (prefers-reduced-motion: no-preference) {
+  .sm-ring { animation: seat-ring 1.6s var(--ease) infinite; transform-box: fill-box; transform-origin: center; }
+  @keyframes seat-ring { from { transform: scale(.7); opacity: .9; } to { transform: scale(1.25); opacity: 0; } }
+}
+
+/* --- Seat cards: a QR code per guest, printable ------------------------------------------------------------------- */
+.qr-sheet { position: fixed; inset: 0; z-index: 40; overflow: auto; background: var(--bg); padding: var(--s6) var(--s6) var(--s8); }
+.qr-head { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s5); max-width: 1200px; margin: 0 auto var(--s5); }
+.qr-head h2 { font-family: var(--display); font-size: var(--t-xl); line-height: 36px; }
+.qr-head p { color: var(--ink-2); max-width: 60ch; }
+.qr-actions { display: flex; gap: var(--s2); flex: none; }
+.qr-wait { max-width: 1200px; margin: 0 auto; color: var(--ink-2); }
+.qr-grid { list-style: none; padding: 0; margin: 0 auto; max-width: 1200px; display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--s3); }
+.qr-card { display: flex; flex-direction: column; align-items: center; gap: var(--s1); padding: var(--s4); background: var(--surface); border-radius: var(--r-md); box-shadow: inset 0 0 0 1px var(--line); text-align: center; break-inside: avoid; }
+.qr-code { display: block; width: 120px; height: 120px; }
+.qr-code svg { width: 100%; height: 100%; }
+.qr-card b { margin-top: var(--s2); font-size: var(--t-sm); line-height: 20px; }
+.qr-card span { color: var(--sindoor); font-size: var(--t-sm); line-height: 20px; }
+@media (max-width: 860px) { .qr-head { flex-direction: column; } .qr-sheet { padding: var(--s4); } }
+@media print {
+  body * { visibility: hidden; }
+  .qr-sheet, .qr-sheet * { visibility: visible; }
+  .qr-sheet { position: absolute; inset: 0; padding: 0; background: #fff; overflow: visible; }
+  .qr-head, .qr-wait { display: none; }
+  .qr-grid { grid-template-columns: repeat(4, 1fr); gap: 0; }
+  .qr-card { box-shadow: inset 0 0 0 1px #ccc; border-radius: 0; }
+}

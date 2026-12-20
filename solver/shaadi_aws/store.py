@@ -17,6 +17,7 @@ Instance edits use optimistic locking on `instance_version`.
 from __future__ import annotations
 
 import hashlib
+import hmac
 import json
 import os
 import secrets
@@ -302,6 +303,80 @@ class Store:
             ops.append(self._update(f"EVENT#{eid}", plan_sk(acc), "SET #s = :sup", "#s = :a",
                                     {":sup": "superseded", ":a": "accepted"}, {"#s": "status"}))
         self._tx(ops)
+
+    def adopt(self, eid: str, summary: dict, doc: dict) -> int:
+        """Make a plan made elsewhere (the browser's) the accepted plan: proposed on top of the current one, then
+        accepted, so later re-solves are anchored on exactly what the planner sees."""
+        meta = self.meta(eid)
+        anchor = self.plan(eid, meta["accepted"])["plan_hash"] if meta["accepted"] else None
+        v = self.propose(eid, summary, doc, anchor)
+        self.accept(eid, v)
+        return v
+
+    # ---------------------------------------------------------------------------------------------- seat links
+    # "Find my seat": one link per guest. The token is an HMAC of the guest id under a random per-event key, so it is
+    # stable (a printed QR keeps working after a re-seat) and unguessable; only its SHA-256 is stored.
+    def seat_tokens(self, meta: dict, guests: list[str]) -> dict[str, str]:
+        key = meta.get("seat_key")
+        if not key:
+            key = secrets.token_hex(16)
+            try:
+                self.t.update_item(Key={"pk": f"EVENT#{meta['id']}", "sk": "META"}, UpdateExpression="SET seat_key = :k",
+                                   ConditionExpression="attribute_not_exists(seat_key)",
+                                   ExpressionAttributeValues={":k": key})
+            except ClientError as e:
+                if e.response["Error"]["Code"] != "ConditionalCheckFailedException":
+                    raise
+                key = self.meta(meta["id"])["seat_key"]          # another request set it first: use theirs
+        out = {}
+        with self.t.batch_writer() as bw:
+            for g in guests:
+                tok = hmac.new(bytes.fromhex(key), g.encode(), hashlib.sha256).hexdigest()[:24]
+                out[g] = tok
+                item = {"pk": f"SEAT#{hashlib.sha256(tok.encode()).hexdigest()}", "sk": "META",
+                        "event_id": meta["id"], "guest": g}
+                if meta.get("expires_at"):
+                    item["expires_at"] = meta["expires_at"]
+                bw.put_item(Item=ddb_safe(item))
+        return out
+
+    def seat_link(self, token: str) -> dict:
+        item = self.t.get_item(Key={"pk": f"SEAT#{hashlib.sha256(token.encode()).hexdigest()}", "sk": "META"}).get("Item")
+        if not item or (item.get("expires_at") and int(item["expires_at"]) < now()):
+            raise NotFound("seat link")
+        return plain(item)
+
+    # -------------------------------------------------------------------------------------------------- changes
+    # A wedding-day change (heater failed, late RSVPs) is an item of its own: the table's stream carries its INSERT
+    # through EventBridge Pipes to a bus, a rule queues it in SQS, and a consumer starts the re-solve.
+    def put_change(self, meta: dict, version: int, summary: str) -> None:
+        item = {"pk": f"EVENT#{meta['id']}", "sk": f"CHANGE#{version:06d}", "event_id": meta["id"],
+                "version": version, "summary": summary, "status": "queued", "created": now()}
+        if meta.get("expires_at"):
+            item["expires_at"] = meta["expires_at"]
+        self.t.put_item(Item=ddb_safe(item))
+
+    def change(self, eid: str, version: int) -> dict:
+        item = self.t.get_item(Key={"pk": f"EVENT#{eid}", "sk": f"CHANGE#{version:06d}"},
+                               ConsistentRead=True).get("Item")
+        if not item:
+            raise NotFound(f"change {version}")
+        return plain(item)
+
+    def claim_change(self, eid: str, version: int, status: str, **fields) -> bool:
+        """Move a queued change on, once: SQS may deliver a message twice, and only one delivery may act on it."""
+        names = {"#s": "status", **{f"#{k}": k for k in fields}}
+        values = {":q": "queued", ":s": status, **{f":{k}": ddb_safe(v) for k, v in fields.items()}}
+        try:
+            self.t.update_item(Key={"pk": f"EVENT#{eid}", "sk": f"CHANGE#{version:06d}"},
+                               UpdateExpression="SET #s = :s" + "".join(f", #{k} = :{k}" for k in fields),
+                               ConditionExpression="#s = :q", ExpressionAttributeNames=names,
+                               ExpressionAttributeValues=values)
+            return True
+        except ClientError as e:
+            if e.response["Error"]["Code"] == "ConditionalCheckFailedException":
+                return False
+            raise
 
     def reject(self, eid: str, v: int) -> None:
         p = self.plan(eid, v)
