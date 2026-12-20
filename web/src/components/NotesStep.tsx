@@ -22,9 +22,9 @@ const KIND: Record<string, string> = {
   apart: "Keep apart", together: "Seat together", flag: "Need", diet: "Food", age: "Age", language: "Language",
 };
 const READER: Record<string, { label: string; tip: string }> = {
-  rules: { label: "Rule reader", tip: "Read by the built-in rule reader, not by Claude. It knows common Hindi and English phrasings; anything it couldn't read is listed under each note." },
+  rules: { label: "Rule reader", tip: "Read by the built-in rule reader. It knows common Hindi and English phrasings; anything it couldn't read is listed under each note." },
   "claude-cli": { label: "Claude", tip: "Read by Claude Sonnet 5, then checked against the guest list by deterministic rules." },
-  bedrock: { label: "Claude on Bedrock", tip: "Read by Claude Sonnet 5 on Amazon Bedrock, then checked against the guest list by deterministic rules." },
+  bedrock: { label: "Qwen3 on Bedrock", tip: "Read by Qwen3 235B on Amazon Bedrock, then checked against the guest list by deterministic rules." },
   mock: { label: "Mock reader", tip: "The lab's scripted reader: it only finds guests named in full." },
 };
 

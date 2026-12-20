@@ -207,6 +207,7 @@ export class ShaadiStack extends cdk.Stack {
     });
 
     // HTTP API: one Lambda, routed by path; a Lambda authorizer accepts sandbox tokens or Cognito tokens.
+    const noteModel = "qwen.qwen3-235b-a22b-2507-v1:0";
     const apiFn = new lambda.DockerImageFunction(this, "ApiFn", {
       code: image("shaadi_aws.api.handler"),
       architecture: lambda.Architecture.ARM_64,
@@ -216,21 +217,18 @@ export class ShaadiStack extends cdk.Stack {
       environment: {
         ...baseEnv, STATE_MACHINE_ARN: machine.stateMachineArn, SOLVER_FUNCTION: solverFn.functionName,
         WS_URL: wsStage.url,          // handed to browsers with their sandbox token, for live solves
-        // Note parser: Claude Sonnet 5 through an India-only inference profile (guest names stay in India).
+        // Note parser: Qwen3 235B runs directly in the stack region (Mumbai in production).
         // A second extraction (SHAADI_NL_SECOND) is off: on the eval it added review work without catching more.
-        SHAADI_NL_PRIMARY: "in.anthropic.claude-sonnet-5",
+        SHAADI_NL_PRIMARY: noteModel,
         SHAADI_NL_REGION: this.region,
       },
       tracing: lambda.Tracing.ACTIVE,
       logGroup: logGroup("ApiLogs"),
     });
-    // Bedrock: Anthropic models only, through inference profiles (which route to the regions they cover).
+    // Bedrock: allow only the regional note model.
     apiFn.addToRolePolicy(new iam.PolicyStatement({
       actions: ["bedrock:InvokeModel"],
-      resources: [
-        `arn:aws:bedrock:${this.region}:${this.account}:inference-profile/in.anthropic.*`,
-        "arn:aws:bedrock:*::foundation-model/anthropic.claude-*",
-      ],
+      resources: [`arn:aws:bedrock:${this.region}::foundation-model/${noteModel}`],
     }));
     table.grantReadWriteData(apiFn);
     bucket.grantReadWrite(apiFn);

@@ -1,4 +1,4 @@
-"""Natural-language notes: an extractor (Claude on Bedrock, or the rule-based fallback) proposes rules, deterministic
+"""Natural-language notes: an extractor (a model on Bedrock, or the rule-based fallback) proposes rules, deterministic
 checks reject or flag them, and a planner confirms each one before it becomes an action."""
 from .checks import Checked, Context, check
 from .llm import BedrockExtractor, Cached, DirCache, ExtractError, Extraction, MemoryCache

@@ -235,10 +235,11 @@ def main(argv=None) -> None:
     ap.add_argument("--cli", action="store_true", help="run the intended models through the Claude Code CLI "
                     "(developer subscription) instead of Bedrock; answers are cached as cli:<model>")
     ap.add_argument("--jobs", type=int, default=1)
-    ap.add_argument("--primary", default=PRIMARY_MODEL)
+    ap.add_argument("--primary")
     ap.add_argument("--second", default=SECOND_MODEL or COMPARE_MODEL)
     ap.add_argument("--out", default=None, help="write the report here (markdown)")
     a = ap.parse_args(argv)
+    a.primary = a.primary or ("in.anthropic.claude-sonnet-5" if a.cli else PRIMARY_MODEL)
     runs = {"rule-based (rules-1)": run_extractor(RuleExtractor())}
     if a.bedrock or a.cli:
         cache = DirCache(CASSETTES)

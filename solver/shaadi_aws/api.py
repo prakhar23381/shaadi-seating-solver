@@ -571,9 +571,9 @@ def parse_notes(who, body, query, eid):
     meta = _event(eid, who)
     inst = store().instance(meta)
     res = _parse_all(meta, inst, _note_items(body, inst))
-    # which reader answered: Claude on Bedrock, or the rule reader it falls back to when Bedrock refuses
-    claude = any((r.extractors.get(PRIMARY_MODEL) or {}).get("ok") for r in res)
-    return {"instance_version": meta["instance_version"], "extractor": "bedrock" if claude else "rules",
+    # which reader answered: the Bedrock model, or the rule reader it falls back to when Bedrock refuses
+    used_bedrock = any((r.extractors.get(PRIMARY_MODEL) or {}).get("ok") for r in res)
+    return {"instance_version": meta["instance_version"], "extractor": "bedrock" if used_bedrock else "rules",
             "results": [r.to_json() for r in res]}
 
 

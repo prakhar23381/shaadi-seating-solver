@@ -1,13 +1,13 @@
 """Extractors: something that turns (note, owner, roster) into raw proposals.
 
-- BedrockExtractor calls Claude on Amazon Bedrock (Converse API, one tool whose schema is the proposal list).
+- BedrockExtractor calls a model on Amazon Bedrock (Converse API, one tool whose schema is the proposal list).
 - Cached wraps any extractor with a content-addressed cache: the same note, owner, roster, model and prompt version
   always replay the same answer, so a parse can be reproduced and CI never calls a model ("cassettes").
 - RuleExtractor (baseline.py) is the deterministic fallback when no model is reachable.
 
-The default model is Claude Sonnet 5 through an India-only inference profile (`in.`), so guest names stay in India.
+The default model is Qwen3 235B in Mumbai using direct regional inference.
 A second, independent extraction is off by default (set SHAADI_NL_SECOND to turn it on). See docs/nl-eval.md for
-how the choice was measured.
+the historical Claude evaluation.
 """
 from __future__ import annotations
 
@@ -24,7 +24,7 @@ from pydantic import ValidationError
 from .schema import (PROMPT_VERSION, SYSTEM_PROMPT, TOOL_DESCRIPTION, TOOL_NAME, RawProposal, tool_input_schema,
                      user_message)
 
-PRIMARY_MODEL = os.environ.get("SHAADI_NL_PRIMARY", "in.anthropic.claude-sonnet-5")
+PRIMARY_MODEL = os.environ.get("SHAADI_NL_PRIMARY", "qwen.qwen3-235b-a22b-2507-v1:0")
 SECOND_MODEL = os.environ.get("SHAADI_NL_SECOND") or None             # optional second extraction
 COMPARE_MODEL = "in.anthropic.claude-haiku-5-5"                       # what the eval compares against
 REGION = os.environ.get("SHAADI_NL_REGION", "ap-south-1")

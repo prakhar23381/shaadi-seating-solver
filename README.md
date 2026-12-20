@@ -56,7 +56,7 @@ flowchart LR
   M & G --> PK[Pick best] --> PE[Persist] --> N[Notify]
   N -- events --> WS[API Gateway WebSocket] -- live progress --> B
   D -- stream --> PI[EventBridge Pipe] --> EB[EventBridge bus] --> Q[SQS debounce] --> SF
-  A -. notes .-> BR[Amazon Bedrock: Claude]
+  A -. notes .-> BR[Amazon Bedrock: Qwen3]
   CW[CloudWatch dashboard,<br/>Budgets alarm, throttling]
 ```
 
@@ -70,9 +70,8 @@ push. Solve and re-solve timings for 100 to 1,000 guests: [docs/benchmarks.md](d
 [docs/resolve-benchmarks.md](docs/resolve-benchmarks.md). Chairs within tables take 1.4 s for 300 guests and 6.2 s
 for 1,000. Note reader accuracy: [docs/nl-eval.md](docs/nl-eval.md).
 
-**Known limits.** Amazon Bedrock access for Claude Sonnet 5 was still pending approval at submission, so on the
-live site notes are read by the rule-based fallback; the screen says which reader answered. Claude's own answers
-were measured offline (see the note reader eval). Re-solves keep moves small up to 400 guests (16 to 46 moved
+**Known limits.** If Bedrock fails, the rule reader takes over. The screen identifies which reader answered.
+Re-solves keep moves small up to 400 guests (16 to 46 moved
 after a heater fails or a table closes); at 1,000 guests a heater failure that leaves 11 elders cold moved 654
 guests, because the fewest-moves stage runs out of time before it proves its best (it stays correct and verified,
 just not minimal).
@@ -125,14 +124,14 @@ npm run lab:check                           # types, lint, build, then a scripte
 
 ### Guest notes (natural language)
 
-Free-text notes ("Rohan Mehta ke saath kabhi mat bithana", "Nani ko thand lagti hai") are read by Claude on Amazon Bedrock, which only *proposes* rules. Deterministic checks then mark each proposal **rejected** (provably wrong, e.g. the quoted words aren't in the note), **flagged** with a reason (e.g. the cue words say "apart" but the proposal says "together", or "nani" has to be matched to a guest), or **no issues found**. A planner confirms every rule before the solver sees it, so plans stay deterministic. If Bedrock is unavailable, a rule-based extractor proposes instead.
+Free-text notes ("Rohan Mehta ke saath kabhi mat bithana", "Nani ko thand lagti hai") are read by Qwen3 235B on Amazon Bedrock, which only *proposes* rules. Deterministic checks then mark each proposal **rejected** (provably wrong, e.g. the quoted words aren't in the note), **flagged** with a reason (e.g. the cue words say "apart" but the proposal says "together", or "nani" has to be matched to a guest), or **no issues found**. A planner confirms every rule before the solver sees it, so plans stay deterministic. If Bedrock is unavailable, a rule-based extractor proposes instead.
 
 ```bash
 python -m shaadi.nl.eval                       # labelled notes + mutation harness, rule-based extractor
 python -m shaadi.nl.eval --bedrock --record    # also run the Bedrock models and record their answers
 ```
 
-Report: [docs/nl-eval.md](docs/nl-eval.md). Model: `SHAADI_NL_PRIMARY` (default `in.anthropic.claude-sonnet-5`, an India-only inference profile). An optional second, independent extraction is off unless `SHAADI_NL_SECOND` is set. Claude Sonnet 5 was chosen over Claude Haiku 5.5 on the eval: it found 90% of the labelled rules against 79%, and was much stronger on negation and relationship words. Use `--cli` to run the eval through the Claude Code CLI instead of Bedrock.
+Report: [docs/nl-eval.md](docs/nl-eval.md). Model: `SHAADI_NL_PRIMARY` (default `qwen.qwen3-235b-a22b-2507-v1:0`, direct inference in Mumbai). An optional second, independent extraction is off unless `SHAADI_NL_SECOND` is set. The historical evaluation compares Claude models only. Its scores do not measure Qwen3. Claude Sonnet 5 outperformed Claude Haiku 5.5 in that evaluation: it found 90% of the labelled rules against 79%, and was much stronger on negation and relationship words. Use `--cli` to run the eval through the Claude Code CLI instead of Bedrock.
 
 ## Deploy
 
@@ -157,7 +156,7 @@ What gets deployed (ap-south-1):
 | S3 | Instances, plans, manifests, one JSONL decision log per run; `sandbox/` expires after a day |
 | Cognito | Planner accounts (demo visitors don't need one) |
 | EventBridge Pipe, bus and SQS | Wedding-day edits: the DynamoDB stream feeds a pipe and a bus; an SQS queue (with a dead-letter queue) debounces a burst of edits into one re-solve |
-| Amazon Bedrock | Claude Sonnet 5 proposes rules from guests' notes (India inference profile) |
+| Amazon Bedrock | Qwen3 235B proposes rules from guest notes in Mumbai |
 | CloudWatch, Budgets | A dashboard of solves, Lambda errors and throttles; a monthly budget alarm; throttling on every API route |
 
 End-to-end check against the deployed stack (sandbox → import → solve → late RSVPs → heater failure → why here →
@@ -192,7 +191,7 @@ Check the live settings with `aws amplifygen3 app get --app shaadi-seating-solve
 ## AI tools used
 
 - **Claude Code** (Anthropic, Claude Opus models) helped plan, write and test this project; commits it co-wrote say so.
-- **At runtime**, Claude Sonnet 5 on Amazon Bedrock proposes rules from guests' notes. It never chooses seats: every
+- **At runtime**, Qwen3 235B on Amazon Bedrock proposes rules from guests' notes. It never chooses seats: every
   proposal is checked and confirmed first. If Bedrock is unavailable, a rule-based extractor proposes instead.
 
 ## Third-party credits
