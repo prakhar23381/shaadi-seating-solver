@@ -1,9 +1,10 @@
 // Step 2: the planner's notes about guests become rules, but only the ones the planner accepts.
 // The reader proposes; deterministic checks flag or reject; hard rules need their own click; nothing is applied silently.
 import { useMemo, useState, type ReactNode } from "react";
-import { Badge, Badges, Card, Info } from "./ui";
+import { Badge, Badges, Card } from "./ui";
 import { backend, type Action, type NoteResult, type Proposal } from "../lib/backend";
 import type { Instance } from "../lib/types";
+import { suggestNotes } from "../lib/notes";
 
 const MAX_NOTE = 2000;
 const BATCH = 10;                      // the API reads at most ten notes per call
@@ -32,7 +33,10 @@ const key = (i: number, p: Proposal) => `${i}:${p.id}`;
 export default function NotesStep({ instance, explain, onApplied, onSkip }: Props) {
   const attending = useMemo(() => instance.guests.filter((g) => g.rsvp !== "declined"), [instance]);
   const byId = useMemo(() => new Map(instance.guests.map((g) => [g.id, g])), [instance]);
-  const [items, setItems] = useState<Item[]>(() => attending.filter((g) => g.notes.trim()).map((g) => ({ guest: g.id, note: g.notes })));
+  const sheetNotes = useMemo<Item[]>(() => attending.filter((g) => g.notes.trim()).map((g) => ({ guest: g.id, note: g.notes })), [attending]);
+  const [mode, setMode] = useState<"list" | "own" | null>(null);
+  const [items, setItems] = useState<Item[]>([]);
+  const [round, setRound] = useState(0);
   const [who, setWho] = useState("");
   const [text, setText] = useState("");
   const [busy, setBusy] = useState<"read" | "apply" | null>(null);
@@ -49,6 +53,24 @@ export default function NotesStep({ instance, explain, onApplied, onSkip }: Prop
     setRead(null);
   };
   const remove = (i: number) => { setItems((xs) => xs.filter((_, k) => k !== i)); setRead(null); };
+
+  // "Use notes for this list": the sheet's own notes, topped up with example notes when the sheet has few
+  const useList = () => {
+    const extra = sheetNotes.length >= 6 ? [] : suggestNotes(instance, {
+      skip: new Set(sheetNotes.map((x) => x.guest)),
+      count: Math.max(4, Math.min(12, Math.round(attending.length / 12))) - sheetNotes.length,
+    });
+    setItems([...sheetNotes, ...extra]);
+    setRead(null);
+    setMode("list");
+  };
+  const addExamples = () => {
+    const next = round + 1;
+    setRound(next);
+    setItems((xs) => [...xs, ...suggestNotes(instance, { skip: new Set(xs.map((x) => x.guest)), count: 4, round: next })]);
+    setRead(null);
+  };
+  const choose = (m: "own" | null) => { setItems([]); setRead(null); setChoice({}); setError(null); setMode(m); };
 
   const readNotes = async () => {
     setBusy("read");
@@ -106,16 +128,39 @@ export default function NotesStep({ instance, explain, onApplied, onSkip }: Prop
 
   return (
     <div className="step-page notes-step">
-      <div className="step-head">
-        <h1>Notes about guests</h1>
-        <Badges>
-          <Badge>{items.length} {items.length === 1 ? "note" : "notes"}</Badge>
-          {reader && <Badge tone="strong" tip={reader.tip}>{reader.label}</Badge>}
-          <Info tip={"Write notes the way you'd tell a cousin: \"Chachu ko Fufaji se door rakhna\", \"Nani is diabetic, veg only\".\nEach note is read into proposed rules. You accept or reject every one; hard rules need their own click."} />
-        </Badges>
+      <div className="step-intro">
+        <div className="step-head">
+          <h1>Notes about guests</h1>
+          {reader && <Badge tip={reader.tip}>Read by {reader.label}</Badge>}
+        </div>
+        <p>Write notes the way you'd tell a cousin, like "Chachu ko Fufaji se door rakhna". Each note becomes suggested rules, and nothing is used until you accept it.</p>
       </div>
 
-      {items.length > 0 && (
+      {mode === null && (
+        <>
+          <div className="choices two">
+            <Card className="choice">
+              <b>Use notes for this list</b>
+              <p>{sheetNotes.length >= 6
+                ? `The ${sheetNotes.length} notes that came with the sheet.`
+                : sheetNotes.length
+                  ? `The ${sheetNotes.length} ${sheetNotes.length === 1 ? "note" : "notes"} from the sheet, plus example notes about guests on this list: feuds, friends, elders who feel the cold.`
+                  : "Example notes about guests on this list, the kind a family sends: feuds, old friends, elders who feel the cold, food."}</p>
+              <button className="btn primary" onClick={useList}>Use notes for this list</button>
+            </Card>
+            <Card className="choice">
+              <b>Write your own</b>
+              <p>Pick a guest and write a note in Hindi, English or both. Add as many as you like.</p>
+              <button className="btn" onClick={() => choose("own")}>Write your own notes</button>
+            </Card>
+          </div>
+          <div className="step-actions">
+            <button className="btn quiet" onClick={onSkip}>Skip notes</button>
+          </div>
+        </>
+      )}
+
+      {mode !== null && items.length > 0 && (
         <ol className="note-list">
           {items.map((it, i) => {
             const r = read?.results[i];
@@ -124,7 +169,7 @@ export default function NotesStep({ instance, explain, onApplied, onSkip }: Prop
                 <Card className="note-card">
                   <div className="note-top">
                     <b>{byId.get(it.guest)?.name ?? it.guest}</b>
-                    <button className="det" onClick={() => remove(i)} aria-label={`Remove the note about ${byId.get(it.guest)?.name}`}>Remove</button>
+                    <button className="link" onClick={() => remove(i)} aria-label={`Remove the note about ${byId.get(it.guest)?.name}`}>Remove</button>
                   </div>
                   <p className="note-text">{r ? marked(r) : it.note}</p>
                   {r && <NoteFindings r={r} i={i} choice={choice} set={set} />}
@@ -135,41 +180,45 @@ export default function NotesStep({ instance, explain, onApplied, onSkip }: Prop
         </ol>
       )}
 
-      <Card className="note-add">
+      {mode !== null && <Card className="note-add">
         <label className="ed-field"><span>About</span>
           <input list="note-guests" value={who} onChange={(e) => setWho(e.target.value)} placeholder="Guest name" />
           <datalist id="note-guests">{attending.map((g) => <option key={g.id} value={g.name} />)}</datalist>
         </label>
         <label className="ed-field grow"><span>Note</span>
-          <textarea rows={2} maxLength={MAX_NOTE} value={text} onChange={(e) => setText(e.target.value)}
+          <textarea rows={1} maxLength={MAX_NOTE} value={text} onChange={(e) => setText(e.target.value)}
                     placeholder="Chachu ko Fufaji se door rakhna" />
         </label>
         <button className="btn" disabled={!whoGuest || !text.trim()} onClick={add}
                 title={who && !whoGuest ? "Pick a guest from the list" : undefined}>Add note</button>
-      </Card>
+      </Card>}
 
       {error && <p className="flow-error" role="alert">{error}</p>}
 
-      <div className="step-actions">
-        <button className="btn" onClick={onSkip}>Skip notes</button>
+      {mode !== null && <div className="step-actions">
+        <button className="btn quiet back" onClick={() => choose(null)}>Back to the choices</button>
         <span className="spacer" />
+        {!read && <button className="btn" onClick={addExamples}>Add example notes</button>}
         {read && safe.length > 0 && (
           <button className="btn" onClick={() => setChoice((c) => ({ ...c, ...Object.fromEntries(safe.map(({ i, p }) => [key(i, p), true])) }))}
                   title="Accepts every soft rule and fact the checks found nothing wrong with. Hard rules and flagged ones still need their own click.">
-            Accept {safe.length} without issues
+            Accept the {safe.length} safe {safe.length === 1 ? "rule" : "rules"}
           </button>
         )}
         {!read
           ? <button className="btn primary" disabled={!items.length || busy !== null} onClick={readNotes}>
               {busy === "read" ? "Reading…" : `Read ${items.length === 1 ? "the note" : `${items.length} notes`}`}
             </button>
-          : <button className="btn primary" disabled={busy !== null} onClick={apply}>
-              {busy === "apply" ? "Applying…" : accepted.length ? `Apply ${accepted.length} and continue` : "Continue without rules"}
+          : <button className={`btn${accepted.length ? " primary" : ""}`} disabled={busy !== null} onClick={apply}>
+              {busy === "apply" ? "Saving…" : accepted.length ? `Use ${accepted.length} ${accepted.length === 1 ? "rule" : "rules"} and continue` : "Continue without rules"}
             </button>}
-      </div>
+      </div>}
     </div>
   );
 }
+
+/** The reader's rule text without its bracketed details: "Prefer A (groom, office, 28) and B at different tables (-3)" reads "Try to seat A and B at different tables". */
+const plain = (t: string) => t.replace(/\s*\([^()]*\)/g, "").replace(/^Prefer /, "Try to seat ").trim();
 
 /** The note with each proposal's quote underlined and the parts nobody read struck through lightly. */
 function marked(r: NoteResult): ReactNode {
@@ -195,7 +244,7 @@ function NoteFindings({ r, i, choice, set }: {
 }) {
   return (
     <div className="findings">
-      {r.proposals.length === 0 && <p className="muted">No rules found in this note.</p>}
+      {r.proposals.length === 0 && <p className="muted">No rules found in this note. Try rewording it.</p>}
       {r.proposals.map((p) => {
         const k = key(i, p);
         const c = choice[k];
@@ -206,27 +255,23 @@ function NoteFindings({ r, i, choice, set }: {
             <Badges>
               <Badge tone={p.kind === "apart" ? "unmet" : p.kind === "together" ? "met" : "neutral"}>{KIND[p.kind] ?? p.kind}</Badge>
               {p.hard && <Badge tone="strong" tip="A hard rule: the solver will never break it. It needs its own click.">Hard rule</Badge>}
-              {flags.map((x) => (
-                <Badge key={x.code} tone="unmet" tip={x.text}>{x.level === "reject" ? "Rejected: " : ""}{x.code.toLowerCase().replace(/_/g, " ")}</Badge>
+              {flags.map((x, n) => (
+                <Badge key={`${x.code}-${n}`} tone="unmet" tip={x.text}>{x.level === "reject" ? "Can't use: " : "Check: "}{x.code.toLowerCase().replace(/_/g, " ")}</Badge>
               ))}
               {p.agreed_by.length > 0 && <Badge tone="met" tip={`Also found by ${p.agreed_by.join(", ")}`}>Both readers agree</Badge>}
             </Badges>
-            <p>{p.text || p.quote}</p>
+            <p>{plain(p.text) || p.quote}</p>
             {!rejected && (
               <div className="yesno" role="group" aria-label="Accept this rule?">
-                <button className="det" aria-pressed={c === true} onClick={() => set(k, c === true ? undefined : true)}>Accept</button>
-                <button className="det" aria-pressed={c === false} onClick={() => set(k, c === false ? undefined : false)}>Reject</button>
+                <button className="btn sm yes" aria-pressed={c === true} onClick={() => set(k, c === true ? undefined : true)}>Accept</button>
+                <button className="btn sm no" aria-pressed={c === false} onClick={() => set(k, c === false ? undefined : false)}>Reject</button>
               </div>
             )}
           </div>
         );
       })}
       {r.uncovered.length > 0 && (
-        <Badges>
-          {r.uncovered.map((u, k) => (
-            <Badge key={k} tip="Nothing in this part of the note became a rule. Rephrase it or add the rule by hand.">Not read: {String(u.text ?? "")}</Badge>
-          ))}
-        </Badges>
+        <p className="unread">Didn't understand: {r.uncovered.map((u) => `"${String(u.text ?? "")}"`).join(", ")}</p>
       )}
       {r.questions.length > 0 && (
         <Badges>

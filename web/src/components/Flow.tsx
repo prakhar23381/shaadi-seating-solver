@@ -5,12 +5,14 @@ import NotesStep from "./NotesStep";
 import SolveStory from "./SolveStory";
 import Decisions from "./Decisions";
 import Venue from "./Venue";
+import ZoomPan from "./ZoomPan";
 import VenueEditor from "./VenueEditor";
-import { Badge, Badges, Card, Info, Stat } from "./ui";
+import { Badge, Badges, Card, Stat } from "./ui";
 import { backend, type ImportResult, NotAvailable } from "../lib/backend";
 import { SolverUnavailable } from "../lib/api";
 import { buildModel } from "../lib/plan";
 import { frames as toFrames } from "../lib/replay";
+import { storyLines } from "../lib/story";
 import type { Instance, SolverEvent } from "../lib/types";
 import {
   demoWedding, joinRuns, loadWedding, nextStep, reachable, reduce, saveWedding, STEP_LABEL, STEPS,
@@ -52,10 +54,10 @@ export default function Flow({ step, demo, go }: Props) {
             const open = reachable(w, s);
             return (
               <li key={s}>
-                <button aria-current={s === step ? "step" : undefined} disabled={!open} onClick={() => go(s)}
+                <button aria-current={s === step ? "step" : undefined} disabled={!open} onClick={() => go(s)} title={STEP_LABEL[s]}
                         className={w.stale[s] ? "stale" : w.done[s] ? "done" : ""}>
                   <span className="n" aria-hidden>{w.done[s] && !w.stale[s] ? "✓" : i + 1}</span>
-                  {STEP_LABEL[s]}
+                  <span className="label">{STEP_LABEL[s]}</span>
                   {w.stale[s] && <span className="sr-only"> (out of date)</span>}
                 </button>
               </li>
@@ -63,10 +65,8 @@ export default function Flow({ step, demo, go }: Props) {
           })}
         </ol>
         <span className="spacer" />
-        <Badges>
-          {import.meta.env.DEV && <Badge tip={`Calls go to: ${backend().label}`}>{backend().id}</Badge>}
-          <Badge>{w.instance.guests.filter((x) => x.rsvp !== "declined").length} guests</Badge>
-        </Badges>
+        {import.meta.env.DEV && <Badge tip={`Calls go to: ${backend().label}`}>{backend().id}</Badge>}
+        <span className="guest-count">{w.instance.guests.filter((x) => x.rsvp !== "declined").length} guests</span>
       </header>
 
       <main className="wflow-body">
@@ -100,7 +100,7 @@ function BackButton({ step, go }: { step: Step; go: (s: Step | null) => void }) 
   const prev = i > 0 ? STEPS[i - 1] : null;
   const label = prev ? STEP_LABEL[prev] : "Overview";
   return (
-    <button className="btn back" onClick={() => go(prev)} aria-label={`Back to ${label}`}>
+    <button className="btn quiet sm back" onClick={() => go(prev)} aria-label={`Back to ${label}`}>
       {label}
     </button>
   );
@@ -108,16 +108,16 @@ function BackButton({ step, go }: { step: Step; go: (s: Step | null) => void }) 
 
 /** Ready-made guest sheets in public/samples (written by scripts/make_samples.py), each showing a different case. */
 const SAMPLES = [
-  { file: "small-delhi-wedding.csv", title: "Small Delhi wedding", guests: 46, tags: ["Quick run", "2 notes"],
-    tip: "Two families, college friends, one maybe and one decline. The fastest way through every step." },
-  { file: "elders-and-access.csv", title: "Elders and access needs", guests: 83, tags: ["Wheelchairs", "3 languages", "Jain food"],
-    tip: "A Tamil-Bengali wedding with many elders who need wheelchair access, walkers and quiet seats." },
-  { file: "family-feud-notes.csv", title: "The family feud", guests: 94, tags: ["9 notes", "Plus-ones"],
-    tip: "Hinglish notes about who must sit apart or together. Read them on the Notes step and accept or reject each one." },
-  { file: "hand-typed-hinglish.csv", title: "Hand-typed sheet", guests: 54, tags: ["Hindi headers", "2 bad rows"],
-    tip: "Headers like Naam, Paksh, Parivar and values like haan, 72 saal, shakahari. Two rows are broken on purpose to show row-level errors." },
-  { file: "big-reception.csv", title: "Big reception", guests: 300, tags: ["300 guests", "30 plus-ones", "VIPs"],
-    tip: "The size test: twenty households, office and school friends, plus-ones and VIPs." },
+  { file: "small-delhi-wedding.csv", title: "Small Delhi wedding", guests: 46, facts: "46 guests, 2 notes",
+    tip: "Two families and college friends. The quickest way through every step." },
+  { file: "elders-and-access.csv", title: "Elders and access needs", guests: 83, facts: "83 guests, wheelchairs",
+    tip: "A Tamil-Bengali wedding with many elders who need step-free seats, walkers and quiet tables." },
+  { file: "family-feud-notes.csv", title: "The family feud", guests: 94, facts: "94 guests, 9 notes",
+    tip: "Hinglish notes about who must sit apart or together, for the Notes step." },
+  { file: "hand-typed-hinglish.csv", title: "Hand-typed sheet", guests: 54, facts: "54 guests, Hindi headers",
+    tip: "Headers like Naam and Paksh, values like haan and 72 saal. Two rows are broken on purpose." },
+  { file: "big-reception.csv", title: "Big reception", guests: 300, facts: "300 guests, 30 plus-ones",
+    tip: "Twenty households, office and school friends, plus-ones and VIPs." },
 ] as const;
 
 // --- 1. Guests -------------------------------------------------------------------------------------------------------
@@ -149,60 +149,64 @@ function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (
 
   return (
     <div className="step-page">
-      <h1>Who's coming?</h1>
+      <div className="step-intro">
+        <h1>Who's coming?</h1>
+        <p>Start from your own guest sheet, or try the app with a ready-made list.</p>
+      </div>
       <div className="choices">
         <Card className="choice">
-          <b>The demo guest list</b>
-          <Badges><Badge>{demo.guests.filter((x) => x.rsvp !== "declined").length} guests</Badge><Badge>2 sides</Badge></Badges>
+          <b>Your guest sheet</b>
+          <p>A CSV or Excel file with one guest per row. Hindi column names like naam and paksh work too.</p>
+          <a className="link" href="/guest-template.csv" download>Download the template</a>
+          <input ref={file} type="file" accept=".csv,.xlsx,.xlsm" hidden onChange={upload} />
+          <button className="btn primary" disabled={busy !== null} onClick={() => file.current?.click()}>
+            {busy === "import" ? "Reading the sheet…" : "Upload a sheet"}
+          </button>
+        </Card>
+        <Card className="choice">
+          <b>The demo wedding</b>
+          <p>{demo.guests.filter((x) => x.rsvp !== "declined").length} guests from both sides, with elders, babies and a few feuds.</p>
           <button className="btn" disabled={busy !== null}
                   onClick={() => onDone({ type: "guests", guests: demo.guests, relations: demo.relations, settings: demo.settings, source: "demo" })}>
             Use the demo list
           </button>
         </Card>
         <Card className="choice">
-          <b>Your sheet</b>
-          <Badges><Badge>CSV</Badge><Badge>XLSX</Badge><Info tip={"Columns: name, side, household, age, rsvp, wheelchair, walker, health, diet, languages, notes.\nHindi headers work too (naam, paksh, parivar, umar). Other columns are listed and ignored."} /></Badges>
-          <a className="det" href="/guest-template.csv" download>Download the template</a>
-          <input ref={file} type="file" accept=".csv,.xlsx,.xlsm" hidden onChange={upload} />
-          <button className="btn" disabled={busy !== null} onClick={() => file.current?.click()}>
-            {busy === "import" ? "Reading the sheet…" : "Upload a sheet"}
-          </button>
-        </Card>
-        <Card className="choice">
           <b>A random wedding</b>
-          <label className="ed-field"><span>Guests</span>
-            <input type="number" min={10} max={1500} value={count} onChange={(e) => setCount(Math.max(10, Math.min(1500, +e.target.value || 10)))} />
-          </label>
-          <button className="btn" disabled={busy !== null}
-                  onClick={() => run("generate", async () => {
-                    const r = await backend().generate(count, 1);
-                    onDone({ type: "guests", ...r, source: "generated" });
-                  })}>
-            {busy === "generate" ? "Generating…" : "Generate"}
-          </button>
+          <p>Made-up families of any size, to see how the seating copes.</p>
+          <div className="row">
+            <label className="ed-field"><span>Guests</span>
+              <input type="number" min={10} max={1500} value={count} onChange={(e) => setCount(Math.max(10, Math.min(1500, +e.target.value || 10)))} />
+            </label>
+            <button className="btn" disabled={busy !== null}
+                    onClick={() => run("generate", async () => {
+                      const r = await backend().generate(count, 1);
+                      onDone({ type: "guests", ...r, source: "generated" });
+                    })}>
+              {busy === "generate" ? "Generating…" : "Generate"}
+            </button>
+          </div>
         </Card>
       </div>
 
       <section className="samples" aria-labelledby="samples-h">
-        <h2 id="samples-h">Or try a sample sheet</h2>
-        <div className="sample-grid">
+        <h2 id="samples-h" className="section-h">Sample sheets</h2>
+        <ul className="sample-list">
           {SAMPLES.map((x) => (
-            <Card key={x.file} className="sample">
-              <b>{x.title}</b>
-              <Badges>
-                <Badge>{x.guests} guests</Badge>
-                {x.tags.filter((t) => !t.startsWith(String(x.guests))).map((t) => <Badge key={t}>{t}</Badge>)}
-                <Info tip={x.tip} />
-              </Badges>
+            <li key={x.file} className="sample">
+              <div>
+                <b>{x.title}</b>
+                <p>{x.tip}</p>
+              </div>
+              <span className="facts-line">{x.facts}</span>
               <div className="sample-actions">
-                <button className="btn" disabled={busy !== null} onClick={() => void sample(x.file)}>
+                <button className="btn sm" disabled={busy !== null} onClick={() => void sample(x.file)}>
                   {busy === `sample:${x.file}` ? "Reading…" : "Import"}
                 </button>
-                <a className="det" href={`/samples/${x.file}`} download>CSV</a>
               </div>
-            </Card>
+            </li>
           ))}
-        </div>
+        </ul>
       </section>
 
       {error && <p className="flow-error" role="alert">{error}</p>}
@@ -213,7 +217,7 @@ function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (
             <Badge tone={imported.guests.length ? "met" : "unmet"}>{imported.guests.length} guests read</Badge>
             {imported.issues.map((i, k) => (
               <Badge key={k} tone={i.severity === "error" ? "unmet" : "neutral"} tip={i.message}>
-                {i.row ? `Row ${i.row}: ` : ""}{i.code.replace(/_/g, " ")}
+                {i.row ? `Row ${i.row}: ` : ""}{i.code.toLowerCase().replace(/_/g, " ")}
               </Badge>
             ))}
             {imported.questions.length > 0 && <Badge tone="strong">{imported.questions.length} to check</Badge>}
@@ -235,7 +239,7 @@ function GuestsStep({ w, demo, onDone }: { w: Wedding; demo: Instance; onDone: (
             <button className="btn primary" onClick={() => onDone(null)}>Continue with these guests</button>
           </div>
           <div className="current">
-            <Stat value={String(g.length)} label={w.source === "demo" ? "demo guests" : w.source === "import" ? "from your sheet" : "generated"} />
+            <Stat value={String(g.length)} label={w.source === "demo" ? "guests in the demo" : w.source === "import" ? "guests from your sheet" : "generated guests"} />
             <Stat value={String(elders)} label="65 or older" />
             <Stat value={String(new Set(g.map((x) => x.household)).size)} label="households" />
           </div>
@@ -298,13 +302,13 @@ function SolveStep({ w, auto, onSolved }: { w: Wedding; auto: boolean; onSolved:
   }, [auto, start]);
   useEffect(() => () => { abort.current?.abort(); cancelAnimationFrame(frame.current); }, []);
 
-  const last = events[events.length - 1];
+  const last = useMemo(() => (events.length ? storyLines(all, model).at(-1) : undefined), [events.length, all, model]);
   const at = all.length - 1;
   return (
     <div className="solve-step">
       <div className="solve-main">
         <div className="map">
-          <Venue model={model} seats={seats} preview />
+          <ZoomPan><Venue model={model} seats={seats} preview /></ZoomPan>
         </div>
         {all.length > 1 && <SolveStory model={model} events={all} frames={fr} at={at} onAt={() => {}} />}
       </div>
@@ -313,19 +317,19 @@ function SolveStep({ w, auto, onSolved }: { w: Wedding; auto: boolean; onSolved:
           <h1>Seat the guests</h1>
           <Badges>
             <Badge>{seats.size}/{model.attending.length} seated</Badge>
-            {state === "running" && <Badge tone="strong">Live</Badge>}
+            {state === "running" && <Badge tone="heat">Seating now</Badge>}
             {!live && <Badge tone="unmet" tip="The live connection dropped; the rest of the run was fetched at the end.">Not live</Badge>}
           </Badges>
           {state === "idle" && !events.length && (
-            <p className="muted">{model.attending.length} guests, {w.instance.venue.zones.length} tables, {w.instance.venue.heaters.length} heaters.
-              Warm seats go first, then families, then comfort.</p>
+            <p className="muted">{model.attending.length} guests, {w.instance.venue.zones.length} tables and {w.instance.venue.heaters.length} heaters.
+              Guests who feel the cold get warm seats first, then families sit together, then everyone gets a comfortable spot.</p>
           )}
-          {last && state === "running" && <p className="solve-last">{last.message}</p>}
+          {last && state === "running" && <p className="solve-last"><b>{last.title}.</b> {last.text}</p>}
           {state === "error" && <p className="flow-error" role="alert">{error}</p>}
           {state === "no_plan" && <p className="flow-error" role="alert">No seating plan fits these tables. Add seats or heaters in the Venue step.</p>}
           {state === "running"
-            ? <button className="btn" onClick={() => abort.current?.abort()}>Cancel</button>
-            : <button className="btn primary" onClick={start}>{state === "idle" ? "Seat the guests" : "Try again"}</button>}
+            ? <button className="btn" onClick={() => abort.current?.abort()}>Stop</button>
+            : <button className="btn primary lg" onClick={start}>{state === "idle" ? "Seat the guests" : "Try again"}</button>}
         </div>
         {events.length > 0 && <Decisions model={model} events={all} at={at} onAt={() => {}} />}
       </aside>
@@ -354,8 +358,8 @@ function PlanStep({ w, go, onResolve }: { w: Wedding; go: Props["go"]; onResolve
   return (
     <Planner model={model} events={w.events} frames={fr} onHome={() => go(null)} onVenue={() => go("venue")} embedded
              actions={<>
-               <button className="btn" onClick={onResolve} title="Run the solver again on the same guests, notes and tables">Re-solve</button>
-               <button className="btn" onClick={exportCsv} title="A CSV with every guest's table">Export CSV</button>
+               <button className="btn" onClick={onResolve} title="Seat everyone again with the same guests, notes and tables">Seat again</button>
+               <button className="btn primary" onClick={exportCsv} title="A CSV with every guest's table">Download the plan</button>
              </>} />
   );
 }

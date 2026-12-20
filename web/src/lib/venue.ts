@@ -101,7 +101,11 @@ export function sightTargets(fr: StageFrame): [number, number][] {
   return [0, -4, 4, -8, 8].map((k) => toGlobal(fr, Math.sign(k) * Math.floor((Math.abs(k) * fr.halfWidth) / 10), 0));
 }
 
+/** Tables further than this (decimetres, about a row and a half) in front are seen over: the solver's SIGHT_REACH. */
+const SIGHT_REACH = 50;
+
 function blocks(v: [number, number], t: [number, number], b: [number, number], r: number): boolean {
+  if ((b[0] - v[0]) ** 2 + (b[1] - v[1]) ** 2 > SIGHT_REACH * SIGHT_REACH) return false;
   const dx = t[0] - v[0], dy = t[1] - v[1];
   const L = dx * dx + dy * dy;
   const p = (b[0] - v[0]) * dx + (b[1] - v[1]) * dy;

@@ -10,8 +10,10 @@ can rent. The layout is chosen in two exact steps, both CP-SAT with a fixed seed
      hard: no two tables closer than an aisle; mirror symmetry about the stage's centre line; enough seats (with
            spare); enough step-free seats for wheelchair users; no table blocks another table's line to the couple
            (the middle of the stage front); table stock.
-     then, in order: seats close to the stage, weighed against blocked views of the stage (a blocked line to the
-           couple counts double); fewest tables.
+           Only tables within about a row and a half (geometry.SIGHT_REACH, 5 m) block a view: guests look over tables further on.
+     then, in order: seats close to the couple (straight-line distance to the middle of the stage front, so tables
+           gather in front of the stage rather than spreading to the side walls), weighed against blocked views of
+           the stage (a blocked line to the couple counts double); fewest tables.
    The best family wins (ties: the earlier family in a fixed order).
 2. Heaters (if the planner gives a number to place). Candidate spots on a 50 cm grid between the tables; each heater
    warms tables by the same rule the seating solver uses (warmth.py). Hard: enough warm seats for the most vulnerable
@@ -22,6 +24,7 @@ All lengths are decimetres; geometry is exact (geometry.py).
 """
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
 from typing import Literal
 
@@ -269,6 +272,11 @@ def sight_targets(frame: Frame) -> list[tuple[int, int]]:
     return [(2 * (abs(k) * hw // 10) * (1 if k >= 0 else -1), 0) for k in SIGHT_SAMPLES]
 
 
+def isqrt_dist_uv(u: int, v: int) -> int:
+    """Whole decimetres from the middle of the stage front to a spot at (u, v) in stage coordinates."""
+    return math.isqrt(u * u + v * v)
+
+
 def _solver() -> cp_model.CpSolver:
     sv = cp_model.CpSolver()
     sv.parameters.num_workers = 1
@@ -337,7 +345,9 @@ def _solve_family(site: Site, cands: list[Cand], types: list[TableType], needs: 
         m.Add(sum(clears) >= occ[qi])
 
     blocked = sum(blocked_terms) if blocked_terms else 0
-    distance = sum(types[t].seats * cands[i].v * v for (i, t), v in x.items())
+    # straight-line distance from each spot to the couple (u is across, v back from the stage front)
+    to_couple = [isqrt_dist_uv(c.u, c.v) for c in cands]
+    distance = sum(types[t].seats * to_couple[i] * v for (i, t), v in x.items())
     count = sum(x.values())
     sv = _solver()
     objectives = [-seats] if maximise_seats else [distance + VIEW_COST * blocked, count]

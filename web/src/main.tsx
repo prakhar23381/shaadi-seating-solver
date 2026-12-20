@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 // one variable family for display, UI, condensed map labels and Hindi (weight and width axes)
 import '@fontsource-variable/anek-devanagari/standard.css'
+import '@fontsource/rozha-one/latin-400.css'
+import '@fontsource/rozha-one/devanagari-400.css'
 import './index.css'
 import App from './App.tsx'
 import Crash from './components/Crash.tsx'

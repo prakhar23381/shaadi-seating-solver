@@ -7,6 +7,7 @@ import { deployed, SolverUnavailable, type LayoutResponse } from "../lib/api";
 import { joinRuns } from "../lib/wedding";
 import { CHAIR_R, chairSpots, isRect, metres, sightlines, tableR, tableSize, viewBox, walkways } from "../lib/venue";
 import { zoneWarmth } from "../lib/warmth";
+import { fitRoom, grow, resizeVenue } from "../lib/room";
 
 interface Props {
   instance: Instance;
@@ -64,7 +65,13 @@ function MetreInput({ label, dm, onDm, min = 0.2, max = 300 }: { label: string; 
 }
 
 export default function VenueEditor({ instance, onSeated, onHome, onSeating, onPlaced }: Props) {
-  const [draft, setDraft] = useState<Instance>(() => ({ ...instance, layout: instance.layout ?? DEFAULT_SPEC }));
+  const guestCount = instance.guests.filter((g) => g.rsvp !== "declined" && !g.flags.includes("infant")).length;
+  // the room fits itself to the guest list until the planner types a size of their own
+  const [auto, setAuto] = useState(true);
+  const [draft, setDraft] = useState<Instance>(() => {
+    const d = { ...instance, layout: instance.layout ?? DEFAULT_SPEC };
+    return d.venue.zones.length ? d : { ...d, venue: resizeVenue(d.venue, fitRoom(guestCount, d.venue)) };
+  });
   const [sel, setSel] = useState<Item | null>(null);
   const [stale, setStale] = useState(false);
   const [busy, setBusy] = useState<"layout" | "seat" | null>(null);
@@ -182,8 +189,15 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
     setBusy("layout");
     setError(null);
     try {
-      const empty = { ...draft, venue: { ...v, zones: [], heaters: spec.heaters_available === null ? v.heaters : [] } };
-      const res = await backend().layout(empty);
+      const empty = (venue: Instance["venue"]) => ({ ...draft, venue: { ...venue, zones: [], heaters: spec.heaters_available === null ? venue.heaters : [] } });
+      let venue = v;
+      let res = await backend().layout(empty(venue));
+      // auto-fit: if the tables don't fit, grow the room by what was missing (area goes with seats) and try again
+      for (let k = 0; auto && res.status === "no_room" && k < 4; k++) {
+        const most = Math.max(1, Number(res.metrics.max_seats ?? 0));
+        venue = resizeVenue(venue, grow(venue, Math.min(1.5, Math.max(1.06, Math.sqrt(seatsNeeded / most) * 1.03))));
+        res = await backend().layout(empty(venue));
+      }
       setResult(res);
       if (res.venue && res.status !== "invalid" && res.status !== "no_room") {
         setDraft((d) => ({ ...d, venue: { ...res.venue, backdrop: d.venue.backdrop } }));
@@ -214,7 +228,8 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
     }
   };
 
-  const seatsNeeded = draft.guests.filter((g) => g.rsvp !== "declined" && !g.flags.includes("infant")).length;
+  const seatsNeeded = guestCount;
+  const fitNow = () => { setAuto(true); edit((d) => ({ ...d, venue: resizeVenue(d.venue, fitRoom(guestCount, d.venue)) })); };
   const seatsPlaced = v.zones.reduce((n, z) => n + z.capacity, 0);
   const selLm = sel?.kind === "lm" ? v.landmarks[sel.i] : null;
   const selArea = sel?.kind === "area" ? (v.areas ?? [])[sel.i] : null;
@@ -241,10 +256,15 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
         <aside className="ed-side" aria-label="Venue details">
           <section>
             <h2>Room</h2>
+            <label className="toggle ed-auto">
+              <input type="checkbox" checked={auto} onChange={(e) => (e.target.checked ? fitNow() : setAuto(false))} />
+              <span>Size the room for {draft.guests.filter((g) => g.rsvp !== "declined").length} guests</span>
+            </label>
             <div className="ed-row">
-              <MetreInput label="Width" dm={W} min={5} max={500} onDm={(w) => setVenue({ width: w })} />
-              <MetreInput label="Depth" dm={D} min={5} max={500} onDm={(d) => setVenue({ depth: d })} />
+              <MetreInput label="Width" dm={W} min={5} max={500} onDm={(w) => { setAuto(false); setVenue({ width: w }); }} />
+              <MetreInput label="Depth" dm={D} min={5} max={500} onDm={(d) => { setAuto(false); setVenue({ depth: d }); }} />
             </div>
+            <p className="ed-hint">{auto ? "Grows if the tables don't fit. Type a size to use your own venue's." : "Your venue's size. Tick the box above to size it for the guests."}</p>
           </section>
 
           <section>
@@ -350,7 +370,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
 
         <main className="canvas">
           <div className="canvas-tools">
-            {stale && v.zones.length ? <Badge tone="unmet" tip="Generate the layout again to place tables for the new room">Room changed</Badge>
+            {stale && v.zones.length ? <Badge tone="unmet" tip="Place the tables again to fit the new room">Room changed</Badge>
               : <Badge tip="Drag items to move them; sizes are in the left panel">Drag to move</Badge>}
             <span className="spacer" />
             <label className="toggle">
@@ -375,7 +395,7 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
                   <rect width="50" height="50" fill="url(#ed-grid-1m)" /><path d="M50 0H0V50" fill="none" className="grid-line major" />
                 </pattern>
                 <pattern id="ed-hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><path d="M0 0V4" className="hatch-line" /></pattern>
-                <radialGradient id="ed-heat"><stop offset="0%" stopColor="#FFB547" stopOpacity="0.45" /><stop offset="40%" stopColor="#FFB547" stopOpacity="0.18" /><stop offset="100%" stopColor="#FFB547" stopOpacity="0" /></radialGradient>
+                <radialGradient id="ed-heat"><stop offset="0%" stopColor="#F29F05" stopOpacity="0.45" /><stop offset="40%" stopColor="#F29F05" stopOpacity="0.18" /><stop offset="100%" stopColor="#F29F05" stopOpacity="0" /></radialGradient>
               </defs>
               <rect x={0} y={0} width={W} height={D} className="floor" />
               {v.backdrop && (
@@ -438,9 +458,10 @@ export default function VenueEditor({ instance, onSeated, onHome, onSeating, onP
         </main>
 
         <aside className="ed-run" aria-label="Layout">
-          <h2>Layout <Info tip="The solver places the tables and heaters: mirrored across the stage, an aisle apart, the walkway kept open, and every table able to see the stage." /></h2>
+          <h2>Layout</h2>
+          <p className="muted">Set the room size and what's on the floor, then place the tables. They're mirrored across the stage, an aisle apart, and every table can see the couple.</p>
           <button className="btn primary" onClick={generate} disabled={busy !== null || !hasStage}>
-            {busy === "layout" ? "Placing tables…" : v.zones.length ? "Generate the layout again" : "Generate the layout"}
+            {busy === "layout" ? "Placing tables…" : v.zones.length ? "Place the tables again" : "Place the tables"}
           </button>
           {!hasStage && <p className="ed-warn">Add the stage first: the tables face it.</p>}
           {error && <p className="ed-warn" role="alert">{error}</p>}

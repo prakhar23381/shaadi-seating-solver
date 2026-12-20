@@ -60,7 +60,6 @@ export function storyLines(events: SolverEvent[], m: Model): Line[] {
   let group: Line | null = null;
   let groupStage = "";
   let groupCount = 0;
-  let firstScore = "";
   const flush = () => { group = null; groupCount = 0; };
 
   events.forEach((e, i) => {
@@ -76,12 +75,10 @@ export function storyLines(events: SolverEvent[], m: Model): Line[] {
         const n = e.message.match(/all (\d+) guests/)?.[1];
         return push("MOVE", "First full plan", n ? [{ label: `${n} seated` }] : [], e.message);
       }
-      const score = e.message.match(/better plan \((-?\d+)\)/)?.[1];
       if (!group || groupStage !== stage) {
         flush();
         group = { at: i, from: i, t, kind: "MOVE", title: "", chips: [], text: "", raw: [] };
         groupStage = stage;
-        firstScore = score ?? "";
         out.push(group);
       }
       const g: Line = group;
@@ -95,7 +92,6 @@ export function storyLines(events: SolverEvent[], m: Model): Line[] {
         : moves(e.message);
       g.title = `${STAGE_NAME[stage] ?? stage}: improving`;
       g.chips = [{ label: `${groupCount} better ${groupCount === 1 ? "plan" : "plans"}` }];
-      if (firstScore && score && firstScore !== score) g.chips.push({ label: `score ${firstScore} → ${score}` });
       g.text = `Latest: ${latest}`;
       return;
     }
@@ -139,8 +135,8 @@ export function storyLines(events: SolverEvent[], m: Model): Line[] {
       case "social.locked": {
         const proven = e.message.includes("proven");
         return push("STAGE", "Families locked",
-          [{ label: `score ${e.delta?.social}` }, { label: proven ? "proven best" : "time budget", tone: proven ? "met" : undefined }],
-          `Families and friends seated together at score ${e.delta?.social}, ${proven ? "proven best" : "the best found within the time budget"}.`);
+          [{ label: proven ? "proven best" : "best found in time", tone: proven ? "met" : undefined }],
+          `Families and friends seated together, ${proven ? "proven best" : "the best found within the time budget"}.`);
       }
       case "rest.locked": {
         const [k, of] = knowSomeone(m, e.delta?.neg_lonely ?? 0);
@@ -159,7 +155,7 @@ export function storyLines(events: SolverEvent[], m: Model): Line[] {
       flush();
       out.push({
         at: i, from: i, t, kind: "VERIFY", title: "Independently checked",
-        chips: [{ label: `${v} broken rules`, tone: v === "0" ? "met" : "unmet" }, ...(base != null ? [{ label: `greedy: ${base} know someone` }] : [])],
+        chips: [{ label: `${v} broken rules`, tone: v === "0" ? "met" : "unmet" }, ...(base != null ? [{ label: `a quick guess: ${base} know someone` }] : [])],
         text: `A separate checker re-verified every rule.${base != null ? ` A simple greedy seating, for comparison, got ${base} guests next to someone they know.` : ""}`,
         raw: [e.message, ...(greedy ? [greedy.message] : [])],
       });
@@ -209,7 +205,7 @@ export function stageBars(events: SolverEvent[], m: Model): { bars: StageBar[]; 
     const result = e < 0 ? "" : key === "warmth"
       ? `${(d.warm_tier1 ?? 0) + (d.warm_tier2 ?? 0)} of ${need} warm, ${proven ? "proven best" : `best in ${time}`}`
       : key === "social"
-        ? `Score ${d.social}, ${proven ? "proven best" : `best in ${time}`}`
+        ? (proven ? "Together, proven best" : `Together, best in ${time}`)
         : `${knowSomeone(m, d.neg_lonely ?? 0).join(" of ")} know someone`;
     bars.push({ key, title, start: at(s), end: e >= 0 ? at(e) : at(s), from: s, to: e >= 0 ? e : events.length, proven, result });
   }

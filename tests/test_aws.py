@@ -126,7 +126,7 @@ def test_sandbox_edit_and_isolation(aws):
 def test_sandbox_starts_in_the_measured_demo_lawn(aws):
     eid, who = sandbox()
     v = call("GET", f"/events/{eid}", who=who)[1]["instance"]["venue"]
-    assert (v["width"], v["depth"]) == (360, 280) and len(v["zones"]) == 18 and all(z["w"] for z in v["zones"])
+    assert (v["width"], v["depth"]) == (360, 280) and len(v["zones"]) == 16 and all(z["w"] for z in v["zones"])
 
 
 def test_layout_endpoint_previews_then_saves(aws):

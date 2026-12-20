@@ -3,7 +3,7 @@ import Venue from "./Venue";
 import { goals, type Model } from "../lib/plan";
 import type { Frame } from "../lib/replay";
 import { metres } from "../lib/venue";
-import { Badge, Badges, Card, Stat } from "./ui";
+import { Card, Stat } from "./ui";
 
 interface Props {
   model: Model;
@@ -13,7 +13,6 @@ interface Props {
 }
 
 const STEP_MS = 110;
-const DIRECTION: Record<string, string> = { N: "north", S: "south", E: "east", W: "west" };
 
 /** The landing page: the demo wedding seating itself on a night lawn, lit only by its heaters. */
 export default function Landing({ model, frames, onOpen, onPlan }: Props) {
@@ -40,79 +39,46 @@ export default function Landing({ model, frames, onOpen, onPlan }: Props) {
 
   return (
     <div className="landing">
+      <header className="strip-facts">
+        <span className="word">Shaadi Seating</span>
+        <span className="spacer" />
+        <a href="#how">How it works</a>
+        <a href="#aws">Built on AWS</a>
+        <button className="btn sm" onClick={onPlan}>Plan a wedding</button>
+      </header>
       <section className="hero" aria-label="Shaadi Seating">
-        <div className="strip-facts">
-          <span className="word">Shaadi Seating</span>
-          {venue.width ? <span><b>Lawn</b> {metres(venue.width)} × {metres(venue.depth!)}</span> : null}
-          <span><b>Heaters</b> {venue.heaters.length}</span>
-          <span><b>Tables</b> {venue.zones.length}</span>
-          <span><b>Guests</b> {n}</span>
-          {venue.wind.strength > 0 && <span><b>Wind</b> from the {DIRECTION[venue.wind.direction]}</span>}
-          <span className="spacer" />
-          <a href="#how">How it works</a>
-          <a href="#aws">Built on AWS</a>
-        </div>
-        <div className="hero-map" aria-hidden>
-          <Venue model={model} seats={seats} preview />
-        </div>
         <div className="hero-copy">
           <h1>Seat {n} wedding guests so nobody's nani sits in the cold.</h1>
           <p className="hi" lang="hi">ताकि कोई नानी ठंड में न बैठे।</p>
-          <p className="lede">Warm tables go to those who need them first. Families stay together.</p>
+          <p className="lede">Upload the guest list and the venue. Elders and babies get the tables beside the heaters, families sit together, and feuding chachas sit apart.</p>
           <div className="ctas">
             <button className="cta" onClick={onPlan}>Plan a wedding</button>
-            <button className="cta quiet" onClick={onOpen}>Open the demo wedding</button>
+            <button className="cta quiet" onClick={onOpen}>See the demo wedding</button>
           </div>
-          <Badges>
-            <Badge tip="The seating decision is deterministic: the same guest list always gives the same plan, with the same hash.">Same input, same plan</Badge>
-            <Badge tip={'Notes like "Chachu ko Fufaji se door rakhna" are read into proposed rules; you accept or reject each one.'}>Notes in Hinglish</Badge>
-            <Badge tip="Every seat comes with its reason: select any guest to see why they sit there.">A reason for every seat</Badge>
-          </Badges>
+          <div className="hero-stats">
+            <Stat value={`${final.t1[0] + final.t2[0]}/${final.t1[1] + final.t2[1]}`} label="who need it, seated warm" tone="met"
+                  tip="Elders, babies, pregnant and unwell guests at warm tables" />
+            <Stat value={`${final.known[0]}/${final.known[1]}`} label="sit with someone they know" tip="Guests sharing a table with family or friends" />
+            <Stat value="0" label="rules broken" tone="met" tip="Checked by an independent verifier" />
+          </div>
         </div>
-        <div className="hero-stats">
-          <Stat value={`${final.t1[0] + final.t2[0]}/${final.t1[1] + final.t2[1]}`} label="in need, seated warm" tone="met"
-                tip="Elders, babies, pregnant and unwell guests at warm tables" />
-          <Stat value={`${final.known[0]}/${final.known[1]}`} label="know someone" tip="Guests sharing a table with family or friends" />
-          <Stat value="0" label="broken rules" tone="met" tip="Checked by an independent verifier" />
-        </div>
+        <figure className="hero-map" aria-label={venue.width ? `The demo lawn, ${metres(venue.width)} by ${metres(venue.depth!)}, ${venue.heaters.length} heaters, ${venue.zones.length} tables` : "The demo lawn"} style={{ margin: 0 }}>
+          <Venue model={model} seats={seats} preview />
+        </figure>
       </section>
 
       <section className="how" id="how">
         <h2>How a plan gets made</h2>
         <p className="section-lede">The room first, then three goals in order. A later goal never undoes an earlier one.</p>
         <ol className="steps">
-          <li><Card>
-            <h3>The room</h3>
-            <Badges>
-              <Badge tip="Tables placed from your sizes, drawn to scale">To scale</Badge>
-              <Badge tip="Mirrored across the stage">Symmetric</Badge>
-              <Badge tip="Every table can see the couple">Clear view</Badge>
-            </Badges>
-          </Card></li>
-          <li><Card>
-            <h3>Warm seats first</h3>
-            <Badges>
-              <Badge tone="w2" tip="From heater distance, wind and shelter">Warmth 0–3</Badge>
-              <Badge tip="80+, unwell, pregnant, babies">Most at risk first</Badge>
-              <Badge tip="Then guests over 65 or with a walking aid">Then 65+</Badge>
-            </Badges>
-          </Card></li>
-          <li><Card>
-            <h3>Then families</h3>
-            <Badges>
-              <Badge tip="A household sits at one table">Households together</Badge>
-              <Badge tone="unmet" tip="People who must be kept apart are">Keep-apart</Badge>
-              <Badge tip={`In the demo, ${final.known[0]} of ${final.known[1]} share a table with someone familiar`}>{final.known[0]}/{final.known[1]} know someone</Badge>
-            </Badges>
-          </Card></li>
-          <li><Card>
-            <h3>Then comfort</h3>
-            <Badges>
-              <Badge tip="Walkers and wheelchairs near clear paths">Step-free</Badge>
-              <Badge tip="Elders away from the DJ">Quiet for elders</Badge>
-              <Badge tip="No half-empty tables">Full tables</Badge>
-            </Badges>
-          </Card></li>
+          {[
+            ["The room", "Tables are placed to scale from your sizes, mirrored across the stage, each with a clear view of the couple."],
+            ["Warm seats first", "Heaters go where they're needed. Guests over 80, babies and anyone unwell get the warmest seats, then everyone over 65."],
+            ["Then families", `Households sit together and keep-apart notes are honoured. In the demo, ${final.known[0]} of ${final.known[1]} guests sit with someone they know.`],
+            ["Then comfort", "Walkers and wheelchairs near clear paths, elders away from the DJ, and no half-empty tables."],
+          ].map(([title, body], i) => (
+            <li key={title}><Card><span className="n" aria-hidden>{i + 1}</span><h3>{title}</h3><p>{body}</p></Card></li>
+          ))}
         </ol>
       </section>
 
@@ -121,13 +87,13 @@ export default function Landing({ model, frames, onOpen, onPlan }: Props) {
         <p className="section-lede">Solved in the cloud, streamed to your screen as it improves.</p>
         <ol className="flow">
           {[
-            ["API Gateway", "Sign-in", "Takes the guest list and checks your sign-in with Cognito"],
-            ["Step Functions", "Fan-out", "Starts several solver runs side by side"],
-            ["Lambda", "OR-Tools", "Runs the solver in a container, one per run"],
-            ["WebSocket API", "Live", "Streams each improvement to the floor plan"],
-            ["DynamoDB + S3", "History", "Keeps events, plans and every version you accept"],
-          ].map(([name, tag, tip]) => (
-            <li key={name}><Card tip={tip}><b>{name}</b><Badge>{tag}</Badge></Card></li>
+            ["API Gateway", "Takes the guest list and checks your sign-in with Cognito"],
+            ["Step Functions", "Starts several solver runs side by side"],
+            ["Lambda", "Runs the OR-Tools solver in a container, one per run"],
+            ["WebSocket API", "Streams each improvement to the floor plan"],
+            ["DynamoDB and S3", "Keep events, plans and every version you accept"],
+          ].map(([name, body]) => (
+            <li key={name}><Card><b>{name}</b><span>{body}</span></Card></li>
           ))}
         </ol>
       </section>

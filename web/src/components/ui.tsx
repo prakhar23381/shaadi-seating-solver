@@ -1,5 +1,5 @@
 // The three small pieces the interface is built from: a tooltip (the full sentence, on hover or focus), a badge
-// (a short fact with one meaning per colour) and a card (a raised block on a panel). Night lawn style throughout.
+// (a short fact with one meaning per colour) and a card (a raised block on a panel).
 import { useId, useLayoutEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -30,8 +30,11 @@ export function Tip({ tip, children, className = "", focusable = false }: {
     const b = bubble.current?.getBoundingClientRect();
     if (!b) return;
     const pad = 8;
-    const dx = b.left < pad ? pad - b.left : b.right > window.innerWidth - pad ? window.innerWidth - pad - b.right : 0;
-    if (dx !== shift) setShift(dx);
+    // measure where the bubble would be without the current shift, or the shift undoes itself and loops forever
+    const left = b.left - shift, right = b.right - shift;
+    const dx = Math.round(left < pad ? pad - left : right > window.innerWidth - pad ? window.innerWidth - pad - right : 0);
+    // the browser snaps positions to fractions of a pixel, so a re-measure is never exact: ignore sub-pixel changes
+    if (Math.abs(dx - shift) > 0.5) setShift(dx);
   }, [at, shift]);
   if (!tip) return <span className={className}>{children}</span>;
   return (

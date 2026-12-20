@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import Venue, { type Lens } from "./Venue";
 import GuestSearch from "./GuestSearch";
+import ZoomPan from "./ZoomPan";
 import Inspector from "./Inspector";
 import TablesView from "./TablesView";
 import SolveStory from "./SolveStory";
@@ -108,9 +109,11 @@ export default function Planner({ model, events, frames, onHome, onVenue, action
       <div className="work">
         {view === "floor" ? (
           <main className="map" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
-            <Venue model={model} seats={seats} showHeat={showHeat} showSight={showSight} highlight={highlight} lens={lens}
-                   selectedGuest={sel?.kind === "guest" ? sel.id : null} selectedTable={selectedTable}
-                   onGuest={(id) => setSel({ kind: "guest", id })} onTable={(id) => setSel({ kind: "table", id })} />
+            <ZoomPan>
+              <Venue model={model} seats={seats} showHeat={showHeat} showSight={showSight} highlight={highlight} lens={lens}
+                     selectedGuest={sel?.kind === "guest" ? sel.id : null} selectedTable={selectedTable}
+                     onGuest={(id) => setSel({ kind: "guest", id })} onTable={(id) => setSel({ kind: "table", id })} />
+            </ZoomPan>
             <ul className="key" aria-label="Map key">
               {lens === "warmth" ? (
                 <>
@@ -127,6 +130,7 @@ export default function Planner({ model, events, frames, onHome, onVenue, action
                 </>
               )}
               <li className="scale">
+                <span className="scale-label">Warmth</span>
                 <Tip tip="Table warmth from 0 (out of reach) to 3 (beside a heater). 2 or more counts as warm; wind lowers it." focusable>
                   {[0, 1, 2, 3].map((w) => <span key={w} className={`wsw w${w}`}>{w}</span>)}
                 </Tip>

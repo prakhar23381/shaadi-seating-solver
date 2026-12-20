@@ -114,10 +114,10 @@ function Venue({ model, seats, selectedGuest, selectedTable, highlight, showHeat
          aria-label={scaled ? `Floor plan, ${metres(W)} by ${metres(D)}, drawn to scale` : "Floor plan of the venue"}>
       <defs>
         <radialGradient id="heat-glow">
-          <stop offset="0%" stopColor="#FFB547" stopOpacity="0.55" />
-          <stop offset="35%" stopColor="#FFB547" stopOpacity="0.28" />
-          <stop offset="70%" stopColor="#FFB547" stopOpacity="0.08" />
-          <stop offset="100%" stopColor="#FFB547" stopOpacity="0" />
+          <stop offset="0%" stopColor="#F29F05" stopOpacity="0.55" />
+          <stop offset="35%" stopColor="#F29F05" stopOpacity="0.28" />
+          <stop offset="70%" stopColor="#F29F05" stopOpacity="0.08" />
+          <stop offset="100%" stopColor="#F29F05" stopOpacity="0" />
         </radialGradient>
         <pattern id="grid-1m" width="10" height="10" patternUnits="userSpaceOnUse">
           <path d="M10 0H0V10" fill="none" className="grid-line" />

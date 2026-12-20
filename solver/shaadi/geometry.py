@@ -226,12 +226,18 @@ def block_radius(t: TableType, margin: int) -> int:
     return max(t.w, t.h) + 2 * margin
 
 
+SIGHT_REACH = 50   # decimetres: a table further than this (about a row and a half) in front is seen over, toward a raised stage
+
+
 def blocks_view(viewer: tuple[int, int], target: tuple[int, int], blocker: tuple[int, int], radius: int) -> bool:
     """Does a blocker (centre in h-units, radius in h-units) stand on the line from viewer to target? Only blockers
-    strictly between the two count: something behind the viewer, or the viewer's own table, never blocks."""
+    strictly between the two count: something behind the viewer, or the viewer's own table, never blocks. Only nearby
+    tables block: guests look over tables more than SIGHT_REACH away, as they do at any wedding with a raised stage."""
     vx, vy = viewer
     tx, ty = target
     bx, by = blocker
+    if (bx - vx) ** 2 + (by - vy) ** 2 > (2 * SIGHT_REACH) ** 2:
+        return False
     dx, dy = tx - vx, ty - vy
     t = (bx - vx) * dx + (by - vy) * dy
     if t <= 0 or t >= dx * dx + dy * dy:
