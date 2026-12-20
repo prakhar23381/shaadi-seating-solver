@@ -45,6 +45,7 @@ export default function SeatPage({ token }: { token: string }) {
         <>
           <p className="seat-label">Your table</p>
           <p className="seat-table">{card.table}</p>
+          {card.seat ? <p className="seat-chair">Seat {card.seat}</p> : card.lap ? <p className="seat-chair">On a parent's lap</p> : null}
           <svg className="seat-map" viewBox={`-10 -10 ${W + 20} ${D + 20}`} role="img"
                aria-label={`Floor plan with ${card.table} marked`}>
             <rect x={0} y={0} width={W} height={D} rx={8} className="sm-room" />

@@ -6,7 +6,7 @@
 import { API, ApiError, deployed, request, sandbox, SolverUnavailable, type LayoutResponse, type Sandbox } from "./api";
 import { labConfig, type Faults } from "./lab";
 import { parseJsonl } from "./replay";
-import { packedLink, seatCard } from "./seat";
+import { packedLink, seatCard, type SeatPlan } from "./seat";
 import type { Guest, Instance, SolverEvent } from "./types";
 
 export type BackendId = "mock" | "local" | "aws";
@@ -90,15 +90,17 @@ export interface Backend {
   /** Apply a wedding-day change and re-seat with the fewest moves. onStatus says where it is (AWS: which service). */
   change(req: ChangeRequest, onEvents: OnEvents, onStatus: (s: string) => void, signal?: AbortSignal): Promise<ChangeResult>;
   whyNot(inst: Instance, assignment: Record<string, string>, guest: string, table: string): Promise<WhyNot>;
+  /** Each guest's chair at their table: a small exact solve per table, after the table plan. */
+  seats(inst: Instance, assignment: Record<string, string>): Promise<SeatPlan>;
   /** One "find my seat" link per seated guest, for QR codes. */
-  seatLinks(inst: Instance, assignment: Record<string, string>): Promise<Record<string, string>>;
+  seatLinks(inst: Instance, assignment: Record<string, string>, chairs?: SeatPlan): Promise<Record<string, string>>;
   /** Make this the plan the server serves (seat links, re-seats). Local and mock keep nothing, so it's a no-op there. */
   adopt(inst: Instance, assignment: Record<string, string>): Promise<void>;
 }
 
 /** Without a server, each link carries its card. */
-const packedLinks = async (inst: Instance, assignment: Record<string, string>) =>
-  Object.fromEntries(Object.keys(assignment).map((g) => [g, packedLink(seatCard(inst, assignment, g))]));
+const packedLinks = async (inst: Instance, assignment: Record<string, string>, chairs?: SeatPlan) =>
+  Object.fromEntries(Object.keys(assignment).map((g) => [g, packedLink(seatCard(inst, assignment, g, chairs))]));
 
 export class NotAvailable extends Error {}
 
@@ -182,6 +184,7 @@ const local: Backend = {
     return { status: done.status ?? "unknown", events, live: true };
   },
   seatLinks: packedLinks,
+  seats: (inst, assignment) => post<SeatPlan>("/seats", { instance: forSolver(inst), assignment }),
   async adopt() {},
   async whyNot(inst, assignment, guest, table) {
     return (await post<{ why_not: WhyNot }>("/why", { instance: forSolver(inst), assignment, guest, not: table })).why_not;
@@ -286,6 +289,14 @@ const mock: Backend = {
     throw new NotAvailable("Asking why needs the solver: run with the local solver or on AWS.");
   },
   seatLinks: packedLinks,
+  async seats(_inst, assignment) {
+    // the recorded demo's chairs, only for the recorded demo's plan
+    const sp = await fetch("/demo/seats.json").then((r) => r.json() as Promise<SeatPlan>);
+    const at = new Map(Object.values(sp.tables).flatMap((t) => [...Object.keys(t.seat), ...Object.keys(t.lap)].map((g) => [g, t.zone])));
+    const same = at.size === Object.keys(assignment).length && Object.entries(assignment).every(([g, z]) => at.get(g) === z);
+    if (!same) throw new NotAvailable("Chairs need the solver: run with the local solver or on AWS.");
+    return sp;
+  },
   async adopt() {},
   async apply(inst, actions) {
     await sleep(200);
@@ -413,6 +424,11 @@ const aws: Backend = {
     const { tokens } = await request<{ tokens: Record<string, string> }>(`${API}/events/${s.event_id}/seat-links`, "POST", {}, s.token);
     const base = `${location.origin}${location.pathname}#/seat/`;
     return Object.fromEntries(Object.entries(tokens).map(([g, t]) => [g, base + t]));
+  },
+  async seats(inst, assignment) {
+    if (!deployed) return notYet();
+    const { s } = await sync(inst);
+    return request<SeatPlan>(`${API}/events/${s.event_id}/seats`, "POST", { assignment }, s.token);
   },
   async adopt(inst, assignment) {
     if (!deployed) return;

@@ -7,6 +7,8 @@ import TablesView from "./TablesView";
 import SolveStory from "./SolveStory";
 import Decisions from "./Decisions";
 import { planHash } from "../lib/hash";
+import { backend } from "../lib/backend";
+import type { SeatPlan } from "../lib/seat";
 import { goals, type Model } from "../lib/plan";
 import type { Frame } from "../lib/replay";
 import type { SolverEvent } from "../lib/types";
@@ -57,6 +59,18 @@ export default function Planner({ model, events, frames, onHome, onVenue, action
     return () => { live = false; };
   }, [seats]);
   const hash = hashed?.of === seats ? hashed.hash : "";
+
+  // chairs within each table: a second small solve once the plan is final (kept with the seating it belongs to)
+  const [solvedChairs, setChairs] = useState<{ of: Map<string, string>; plan: SeatPlan } | null>(null);
+  useEffect(() => {
+    if (!finished || !seats.size) return;
+    let live = true;
+    backend().seats(model.instance, Object.fromEntries(seats))
+      .then((plan) => { if (live) setChairs({ of: seats, plan }); })
+      .catch(() => { /* no solver here: chairs stay in list order */ });
+    return () => { live = false; };
+  }, [finished, seats, model]);
+  const chairs = solvedChairs?.of === seats ? solvedChairs.plan : undefined;
 
   const highlight = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -110,7 +124,7 @@ export default function Planner({ model, events, frames, onHome, onVenue, action
         {view === "floor" ? (
           <main className="map" onClick={(e) => { if (e.target === e.currentTarget) setSel(null); }}>
             <ZoomPan>
-              <Venue model={model} seats={seats} showHeat={showHeat} showSight={showSight} highlight={highlight} lens={lens}
+              <Venue model={model} seats={seats} chairs={chairs} showHeat={showHeat} showSight={showSight} highlight={highlight} lens={lens}
                      selectedGuest={sel?.kind === "guest" ? sel.id : null} selectedTable={selectedTable}
                      onGuest={(id) => setSel({ kind: "guest", id })} onTable={(id) => setSel({ kind: "table", id })} />
             </ZoomPan>
@@ -156,7 +170,7 @@ export default function Planner({ model, events, frames, onHome, onVenue, action
       </div>
 
       <aside className="side">
-        <Inspector model={model} seats={seats} selection={sel} onSelect={setSel} events={events} />
+        <Inspector model={model} seats={seats} chairs={chairs} selection={sel} onSelect={setSel} events={events} />
         <Decisions model={model} events={events} at={at} onAt={setAt} />
       </aside>
     </div>

@@ -3,10 +3,23 @@
 // a server (local and mock), the card itself is packed into the link.
 import type { Instance } from "./types";
 
+/** Chairs within each table (solver/shaadi/seats.py): chair numbers follow venue.ts chairSpots. */
+export interface TableSeats {
+  zone: string;
+  chairs: number;
+  seat: Record<string, number>;            // guest -> chair number, 1-based
+  lap: Record<string, string>;             // baby -> whose lap
+  why: Record<string, string[]>;
+  exact: boolean;
+}
+export interface SeatPlan { tables: Record<string, TableSeats> }
+
 export interface SeatCard {
   event: string;
   name: string;
   table: string | null;
+  seat?: number | null;                    // chair number at the table; none for a baby on a lap
+  lap?: boolean;
   table_at: { x: number; y: number; w: number } | null;
   venue: { width?: number | null; depth?: number | null };
   landmarks: { kind: string; x: number; y: number; w: number; h: number; name?: string }[];
@@ -15,11 +28,13 @@ export interface SeatCard {
 }
 
 /** The same card the server builds (GET /seat/{token}): this guest's name and table, nobody else's. */
-export function seatCard(inst: Instance, assignment: Record<string, string>, guest: string): SeatCard {
+export function seatCard(inst: Instance, assignment: Record<string, string>, guest: string, chairs?: SeatPlan): SeatCard {
   const g = inst.guests.find((x) => x.id === guest)!;
   const z = inst.venue.zones.find((x) => x.id === assignment[guest]);
+  const t = z ? chairs?.tables[z.id] : undefined;
   return {
     event: inst.event_name, name: g.name, table: z ? z.name || z.id : null,
+    seat: t?.seat[guest] ?? null, lap: !!t?.lap[guest],
     table_at: z ? { x: z.x, y: z.y, w: z.w || 15 } : null,
     venue: { width: inst.venue.width, depth: inst.venue.depth },
     landmarks: inst.venue.landmarks.filter((l) => ["stage", "entrance", "washroom"].includes(l.kind))

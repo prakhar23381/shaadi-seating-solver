@@ -587,6 +587,21 @@ The 18:00 feature freeze is dropped ("push on"), so the video is recorded after 
   - The token opens `#/seat/<token>`, which reads the public, throttled `GET /seat/{token}`. It shows only that guest's name and table on a small floor plan, from the accepted plan, and refreshes every minute.
   - Keeping a change re-adopts the plan, so the codes show the new table.
   - Locally the card is packed into the link instead.
+
+**Seats within a table (item 3), started Dec 20 at 16:20, built and tested locally, not deployed yet:**
+- `solver/shaadi/seats.py`: after the table plan, one small CP-SAT solve per table picks each guest's chair, in the same order as the table plan:
+  1. **Need:** a wheelchair user takes the chair nearest the entrance, with an empty chair on one side when one is spare; must-sit-together pairs sit side by side; a baby sits on a parent's lap.
+  2. **Friends:** households and liked pairs side by side; disliked pairs not side by side.
+  3. **Rest:** elders and VIPs face the stage across the table; babies and pregnant guests sit on the side away from the DJ, dance floor and bar.
+- Each stage is solved to optimality, then fixed (lexicographic). Tables of more than 24 chairs (long mandap rows) are filled in order instead.
+- **The table plan never changes:** chairs are a pure function of the wedding and the table plan, so plan hashes stay the same. Chairs for 300 guests take 1.4 s and for 1,000 guests 6.2 s (well under the API's 29 s).
+- Chair numbers follow the drawing (`web/src/lib/venue.ts` `chairSpots`): round tables from the top, clockwise; rectangular tables one long side, then the other.
+- **Where it shows:**
+  - The map draws each guest at their own chair.
+  - The guest panel shows "Seat N" and "Why this chair".
+  - The seat cards and the guest's phone page show the seat number.
+- **Routes:** locally `/api/seats`; on AWS `POST /events/{id}/seats`, and `GET /seat/{token}` now returns `seat` and `lap`. The mock backend uses `web/public/demo/seats.json`, written by `scripts/make_demo.py`.
+- **Tests (`tests/test_seats.py`):** a brute-force check of the stage order on a small table, plus wheelchair, couples, feuds, babies, the stage view, order independence and long rows.
 **Goal:** the most impressive extras that fit. Stop at 3 PM wherever you are.
 1. Event-driven changes: EventBridge Pipes (DynamoDB Stream → filter) → bus → SQS debounce → proposed plan.
 2. QR guest page with per-guest tokens ("find my seat").

@@ -3,6 +3,7 @@ import type { KeyboardEvent, MouseEvent } from "react";
 import type { Guest, Landmark } from "../lib/types";
 import { FALLOFF } from "../lib/warmth";
 import { tables, type Model } from "../lib/plan";
+import type { SeatPlan, TableSeats } from "../lib/seat";
 import { chairSpots, isRect, measured, metres, sightlines, tableR, tableSize, viewBox, walkways } from "../lib/venue";
 
 const LABEL: Record<Landmark["kind"], string> = {
@@ -35,6 +36,20 @@ interface Props {
   onTable?: (id: string) => void;
   /** non-interactive rendering for the landing page */
   preview?: boolean;
+  /** each guest's chair (the seats-within-a-table solve); without it guests fill the chairs in list order */
+  chairs?: SeatPlan;
+}
+
+/** Who sits on which chair round one table, and whose lap each baby is on. */
+function arrange(guests: Guest[], capacity: number, t: TableSeats | undefined) {
+  const sitting = guests.filter((g) => !g.flags.includes("infant"));
+  const babies = guests.filter((g) => g.flags.includes("infant"));
+  const solved = !!t && sitting.every((g) => t.seat[g.id]) && babies.every((b) => t.lap[b.id]);
+  const n = solved ? t!.chairs : Math.max(capacity, sitting.length);
+  const at: (Guest | undefined)[] = Array.from({ length: n });
+  if (solved) for (const g of sitting) at[t!.seat[g.id] - 1] = g;
+  else sitting.forEach((g, i) => { at[i] = g; });
+  return { sitting, babies, n, at, lap: solved ? t!.lap : undefined };
 }
 
 // chair glyphs: the shape is the need tier, so it reads without colour
@@ -56,7 +71,7 @@ function Chair({ x, y, tier, fill, selected, hit, onClick, title }: {
 }
 
 function Venue({ model, seats, selectedGuest, selectedTable, highlight, showHeat = true, showSight = false,
-                 lens = "warmth", onGuest, onTable, preview }: Props) {
+                 lens = "warmth", onGuest, onTable, preview, chairs }: Props) {
   const { venue, layout, settings } = model.instance;
   // room for the dimension lines above and the scale bar and title block below
   const box = useMemo(() => {
@@ -76,11 +91,12 @@ function Venue({ model, seats, selectedGuest, selectedTable, highlight, showHeat
   // where each seated guest's chair is, for keep-apart lines; a baby sits beside a parent's chair
   const chairAt = new Map<string, { x: number; y: number }>();
   for (const { zone, guests } of summary) {
-    const sitting = guests.filter((g) => !g.flags.includes("infant"));
-    const spots = chairSpots(zone, Math.max(zone.capacity, sitting.length));
-    sitting.forEach((g, i) => chairAt.set(g.id, spots[i]));
-    guests.filter((g) => g.flags.includes("infant")).forEach((b, k) => {
-      const parent = sitting.find((g) => g.household && g.household === b.household && (model.tierOf.get(g.id) ?? 3) <= 3) ?? sitting[0];
+    const { sitting, babies, n, at, lap } = arrange(guests, zone.capacity, chairs?.tables[zone.id]);
+    const spots = chairSpots(zone, n);
+    at.forEach((g, i) => { if (g) chairAt.set(g.id, spots[i]); });
+    babies.forEach((b, k) => {
+      const parent = lap ? sitting.find((g) => g.id === lap[b.id])
+        : sitting.find((g) => g.household && g.household === b.household) ?? sitting[0];
       const p = parent ? chairAt.get(parent.id) : undefined;
       if (p) chairAt.set(b.id, { x: p.x + 2.6 + k * 2.4, y: p.y + 2.2 });
     });
@@ -204,9 +220,7 @@ function Venue({ model, seats, selectedGuest, selectedTable, highlight, showHeat
 
         {summary.map(({ zone: z, guests }) => {
           const w = Math.max(0, Math.min(3, model.warmth[z.id] ?? 0));
-          const sitting = guests.filter((g) => !g.flags.includes("infant"));
-          const babies = guests.filter((g) => g.flags.includes("infant"));
-          const n = Math.max(z.capacity, sitting.length);
+          const { sitting, babies, n, at } = arrange(guests, z.capacity, chairs?.tables[z.id]);
           const spots = chairSpots(z, n);
           const selected = selectedTable === z.id;
           const hasSelGuest = !!selectedGuest && guests.some((g) => g.id === selectedGuest);
@@ -228,7 +242,7 @@ function Venue({ model, seats, selectedGuest, selectedTable, highlight, showHeat
           return (
             <g key={z.id} className={`table w${w}${w >= th ? " warm" : ""}${selected ? " selected" : ""}${dim ? " dim" : ""}${z.status === "unavailable" ? " closed" : ""}`}>
               {spots.map((p, i) => {
-                const g = sitting[i];
+                const g = at[i];
                 if (!g) return <circle key={i} cx={p.x} cy={p.y} r={CHAIR.empty} className="chair empty" />;
                 const t = model.tierOf.get(g.id) ?? 3;
                 const fill = lens === "side" ? sideFill(g) : t < 3 ? "var(--chair-need)" : "var(--chair)";

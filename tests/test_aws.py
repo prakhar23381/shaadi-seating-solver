@@ -557,6 +557,10 @@ def test_find_my_seat_links_follow_the_accepted_plan(aws):
     names = {z.id: z.name or z.id for z in inst.venue.zones}
     assert code == 200 and s["table"] == names[plan[g]] and s["name"] == next(x.name for x in inst.guests if x.id == g)
     assert "guests" not in s and all("name" not in t for t in s["tables"])          # nobody else's name
+    # the chair matches the planner's seat plan for the same plan
+    code, sp = call("POST", f"/events/{eid}/seats", {"assignment": plan}, who)
+    assert code == 200 and s["seat"] == sp["tables"][plan[g]]["seat"].get(g) and not s["lap"]
+    assert {x for t in sp["tables"].values() for x in (*t["seat"], *t["lap"])} == set(plan)
     # a new accepted plan moves the guest on their phone
     other = next(z for z in names if z != plan[g])
     moved = dict(plan)

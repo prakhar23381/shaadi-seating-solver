@@ -408,6 +408,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .person .who { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .person .need { color: var(--ink-2); font-size: var(--t-xs); white-space: nowrap; }
 .person .seat { color: var(--ink-3); font-size: var(--t-xs); text-align: right; }
+.chair-why { margin: 0; padding-left: 1.1em; font-size: var(--t-sm); color: var(--ink-2); line-height: 1.5; }
 .person .badge { font-size: 11px; line-height: 18px; padding: 0 6px; }
 .hint { margin-top: var(--s4); color: var(--ink-3); font-size: var(--t-sm); }
 .seat-card { display: flex; align-items: center; justify-content: space-between; gap: var(--s2); flex-wrap: wrap; margin-top: var(--s3); }
@@ -792,6 +793,7 @@ input, select, textarea { font: inherit; color: inherit; }
 .seat-name { font-family: var(--display); font-size: var(--t-xl); line-height: 36px; color: var(--ink); }
 .seat-label { margin-top: var(--s4); color: var(--ink-2); font-size: var(--t-md); }
 .seat-table { font-family: var(--display); font-size: var(--t-2xl); line-height: 52px; color: var(--sindoor); }
+.seat-chair { margin: 2px 0 0; font-size: var(--t-lg); font-weight: 600; color: var(--ink); }
 .seat-map { width: 100%; margin-top: var(--s4); }
 .sm-room { fill: var(--surface); stroke: var(--line-2); stroke-width: 3; }
 .sm-lm { fill: var(--paper-2); stroke: var(--line-2); stroke-width: 2; }

@@ -1,6 +1,7 @@
 import {
   badges, explainGuest, goals, householdsAt, needMark, seatNumbers, tableLead, tableName, tables, whyNot, type Model,
 } from "../lib/plan";
+import type { SeatPlan } from "../lib/seat";
 import type { SolverEvent } from "../lib/types";
 import type { Selection } from "./Planner";
 import { Badge, Badges, Card, Info, Stat, Tip, type Tone } from "./ui";
@@ -12,6 +13,13 @@ interface Props {
   selection: Selection;
   onSelect: (s: Selection) => void;
   events: SolverEvent[];
+  /** each guest's chair, from the seats-within-a-table solve (else chairs are numbered in list order) */
+  chairs?: SeatPlan;
+}
+
+function chairNumbers(model: Model, seats: Map<string, string>, zoneId: string, chairs?: SeatPlan): Map<string, number> {
+  const t = chairs?.tables[zoneId];
+  return t ? new Map(Object.entries(t.seat)) : seatNumbers(model, seats, zoneId);
 }
 
 const SIDE_TAG: Record<string, string> = { bride: "Bride", groom: "Groom", both: "Both sides" };
@@ -21,7 +29,7 @@ function WarmBadge({ w, extra }: { w: number; extra?: string }) {
   return <Badge tone={`w${w}` as Tone} tip={`${WARM_TIP[w]}${extra ?? ""}. Warmth 2 or more counts as warm.`}>Warmth {w}/3</Badge>;
 }
 
-export default function Inspector({ model, seats, selection, onSelect, events }: Props) {
+export default function Inspector({ model, seats, selection, onSelect, events, chairs }: Props) {
   const back = <button className="back" onClick={() => onSelect(null)}>Whole plan</button>;
 
   if (selection?.kind === "guest") {
@@ -32,7 +40,8 @@ export default function Inspector({ model, seats, selection, onSelect, events }:
     const reasons = explainGuest(model, g.id, seats);
     const mates = z ? tables(model, seats).find((x) => x.zone.id === z)?.guests.filter((o) => o.id !== g.id) ?? [] : [];
     const group = model.groupOf.get(g.id);
-    const seat = z ? seatNumbers(model, seats, z).get(g.id) : undefined;
+    const seat = z ? chairNumbers(model, seats, z, chairs).get(g.id) : undefined;
+    const chairWhy = z ? chairs?.tables[z]?.why[g.id] ?? [] : [];
     const w = z ? Math.max(0, Math.min(3, model.warmth[z] ?? 0)) : 0;
     return (
       <section className="panel insp" aria-label={`About ${g.name}`}>
@@ -60,6 +69,12 @@ export default function Inspector({ model, seats, selection, onSelect, events }:
                    icon={r.ok === true ? "✓" : r.ok === false ? "!" : undefined}>{r.short}</Badge>
           ))}
         </Badges>
+        {chairWhy.length > 0 && (
+          <>
+            <h3>Why this chair<Info tip="Once everyone has a table, each table's chairs are solved too: need first (wheelchair space, couples side by side), then friends, then the view of the stage." /></h3>
+            <ul className="chair-why">{chairWhy.map((w) => <li key={w}>{w[0].toUpperCase() + w.slice(1)}</li>)}</ul>
+          </>
+        )}
         {mates.length > 0 && (
           <>
             <h3>At the table</h3>
@@ -95,7 +110,7 @@ export default function Inspector({ model, seats, selection, onSelect, events }:
       .map((h) => ({ id: h.id, d: Math.hypot(h.x - zone.x, h.y - zone.y) / 10 }))
       .sort((a, b) => a.d - b.d);
     const near = heaters[0] && heaters[0].d <= 6.5 ? heaters[0] : null;
-    const seatNo = seatNumbers(model, seats, zone.id);
+    const seatNo = chairNumbers(model, seats, zone.id, chairs);
     const groups = householdsAt(model, seats, zone.id);
     const why = whyNot(model, seats, zone.id);
     const lead = tableLead(model, seats, zone.id);

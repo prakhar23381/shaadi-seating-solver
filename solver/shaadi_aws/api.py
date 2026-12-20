@@ -22,6 +22,7 @@
   POST   /events/{id}/notes/parse               propose rules from guests' notes {items: [{guest, note?}]} (<= 10)
   POST   /events/{id}/notes/confirm             accepted proposals -> actions {guest, note?, accept: [ids]}
   POST   /events/{id}/layout                    place tables + heaters {venue, layout, save?, expected_version?}
+  POST   /events/{id}/seats                     each guest's chair at their table {assignment} (in the stored wedding)
   POST   /events/{id}/seat-links                one "find my seat" link token per seated guest (for QR codes)
   GET    /seat/{token}                          public: one guest's table in the accepted plan (no login)
   POST   /warm                                  wake the solver container (cold starts)
@@ -48,6 +49,8 @@ from shaadi.nl import BedrockExtractor, Cached, parse_note
 from shaadi.nl import confirm as confirm_note
 from shaadi.nl.llm import PRIMARY_MODEL, SECOND_MODEL
 from shaadi.resolve import NameIndex
+from shaadi.seats import seat_plan, seat_table
+from shaadi.preprocess import prepare
 from shaadi.plans import diff
 from shaadi.sheet import import_sheet
 from shaadi.verify import verify
@@ -400,6 +403,19 @@ def adopt_plan(who, body, query, eid):
     return {"accepted": st.adopt(eid, summary, doc), "plan_hash": h}
 
 
+@route("POST", "/events/{eid}/seats")
+def seats(who, body, query, eid):
+    """Chairs within each table for a plan of the stored wedding: a small exact solve per table (shaadi.seats)."""
+    meta = _event(eid, who)
+    assignment = body.get("assignment")
+    if not isinstance(assignment, dict) or not all(isinstance(k, str) and isinstance(z, str)
+                                                    for k, z in assignment.items()):
+        raise HttpError(400, "assignment: an object of guest id -> table id")
+    inst = store().instance(meta)
+    known = {z.id for z in inst.venue.zones}
+    return seat_plan(inst, {g: z for g, z in assignment.items() if z in known}).model_dump(mode="json")
+
+
 @route("POST", "/events/{eid}/seat-links")
 def seat_links(who, body, query, eid):
     meta = _event(eid, who)
@@ -430,8 +446,12 @@ def seat(who, body, query, token):
     if g is None:
         raise NotFound("seat link")
     v = inst.venue
+    chair, lap = None, False
+    if z is not None:
+        ts = seat_table(prepare(inst), plan["assignment"], z.id)
+        chair, lap = ts.seat.get(g.id), g.id in ts.lap
     return {"event": inst.event_name, "name": g.name,
-            "table": (z.name or z.id) if z else None,
+            "table": (z.name or z.id) if z else None, "seat": chair, "lap": lap,
             "table_at": {"x": z.x, "y": z.y, "w": z.w or 15} if z else None,
             "venue": {"width": v.width, "depth": v.depth},
             "landmarks": [{"kind": l.kind, "x": l.x, "y": l.y, "w": l.w, "h": l.h, "name": l.name}

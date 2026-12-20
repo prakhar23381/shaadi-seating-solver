@@ -13,6 +13,7 @@ Stateless: the browser owns the wedding and sends it with every call. All routes
                                                             applied, then a re-seat anchored on `assignment` (fewest
                                                             moves); `done` adds {instance, diff}
   /api/why           {instance, assignment, guest, not}     -> {why_not}  ("why isn't this guest at that table?")
+  /api/seats         {instance, assignment}                 -> {tables}  (each guest's chair at their table)
   /api/import        {filename, data_b64}                   -> {guests, actions, issues, questions, unparsed_notes}
   /api/generate      {guests, seed}                         -> {guests, relations, settings}  (seeded, synthetic)
   /api/apply         {instance, actions}                    -> {instance, issues}
@@ -48,6 +49,7 @@ from shaadi.nl import Cached, MemoryCache, RuleExtractor, parse_note
 from shaadi.nl import confirm as confirm_note
 from shaadi.portfolio import run_portfolio
 from shaadi.resolve import NameIndex
+from shaadi.seats import seat_plan
 from shaadi.plans import diff
 from shaadi.sheet import import_sheet
 
@@ -118,6 +120,15 @@ def why(body: dict) -> dict:
     if target not in {z.id for z in inst.venue.zones}:
         raise BadRequest(404, f"no table {target}")
     return {"why_not": why_not(inst, Plan(assignment=assignment), guest, target).model_dump(mode="json")}
+
+
+def seats(body: dict) -> dict:
+    inst = _instance(body)
+    assignment = body.get("assignment") or {}
+    if not isinstance(assignment, dict):
+        raise BadRequest(400, "assignment: an object of guest id -> table id")
+    known = {z.id for z in inst.venue.zones}
+    return seat_plan(inst, {g: z for g, z in assignment.items() if z in known}).model_dump(mode="json")
 
 
 # --- guests ------------------------------------------------------------------------------------------------------------
@@ -210,7 +221,7 @@ def notes_confirm(body: dict) -> dict:
 
 
 ROUTES = {"/api/layout": layout, "/api/solve": solve, "/api/import": import_file, "/api/generate": gen,
-          "/api/apply": apply, "/api/why": why, "/api/notes/parse": notes_parse, "/api/notes/confirm": notes_confirm}
+          "/api/apply": apply, "/api/why": why, "/api/seats": seats, "/api/notes/parse": notes_parse, "/api/notes/confirm": notes_confirm}
 
 
 class Handler(BaseHTTPRequestHandler):
